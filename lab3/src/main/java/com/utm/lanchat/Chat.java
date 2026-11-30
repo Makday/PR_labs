@@ -11,11 +11,13 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class Chat {
-    private static String name;
     private static int MESSAGE_LIMIT = 500;
+    private String name;
     private ObjectMapper mapper;
     private Thread receiver;
     private final int port;
+
+    private UserTable userTable;
     
     public Chat(String name, int port) throws SocketException {
         this.name = name;
@@ -25,6 +27,8 @@ public class Chat {
         this.receiver = new Thread(this::receive, "chat-receiver");
         this.receiver.setDaemon(true);
         this.receiver.start();
+
+        this.userTable = new UserTable();
     }
     
     public void broadcast(byte[] data) throws IOException {
@@ -84,7 +88,7 @@ public class Chat {
         switch (msg.type()) {
             case MessageType.CHAT -> handleChat(msg);
             case MessageType.JOIN -> handleJoin(msg, sender);
-            case MessageType.WELCOME -> handleWelcome(msg);
+            case MessageType.WELCOME -> handleWelcome(msg, sender);
             case MessageType.NAME_TAKEN -> handleNameTaken(msg);
             case null, default -> {}
         }
@@ -98,12 +102,14 @@ public class Chat {
     void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
         if (msg.author().equals(name)) {
             send(sender, new Message("lanchat", MessageType.NAME_TAKEN, name, ""));
+        } else {
+            userTable.insert(msg.author(), sender);
         }
-        //else add to routing table.
     };
 
-    void handleWelcome(Message msg) {
-        //add to routing table
+    // Someone else welcomes me, I acknowledge him and add to my routing table to remember
+    void handleWelcome(Message msg, InetSocketAddress sender) {
+        userTable.insert(msg.author(), sender);
     };
 
     void handleNameTaken(Message msg) {
