@@ -41,9 +41,9 @@ public class Main {
             int port = parsePort(args[1]);
             System.out.println("lanchat starting as " + name + " on port " + port);
 
-            String msg = IO.readln();
+            Message msg = new Message("lanchat", "Cr", "ok, let's try");
             Chat chat = new Chat(port);
-            chat.send(msg);
+            chat.sendMessage(msg);
         } catch (IllegalArgumentException e) {
             System.err.println("error: " + e.getMessage());
             System.err.println("usage: java lanchat <name> <port>");
