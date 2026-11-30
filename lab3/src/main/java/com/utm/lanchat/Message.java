@@ -1,3 +1,3 @@
 package com.utm.lanchat;
 
-public record Message(String app, String author, String text) {}
+public record Message(String app, MessageType type, String author, String text) {}

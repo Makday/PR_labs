@@ -4,19 +4,21 @@ import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.SocketException;
-import java.nio.charset.StandardCharsets;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class Chat {
+    private static String name;
     private static int MESSAGE_LIMIT = 500;
     private ObjectMapper mapper;
     private Thread receiver;
     private final int port;
     
-    public Chat(int port) throws SocketException {
+    public Chat(String name, int port) throws SocketException {
+        this.name = name;
         this.port = port;
         this.mapper = new ObjectMapper();
 
@@ -25,26 +27,34 @@ public class Chat {
         this.receiver.start();
     }
     
-    public void send(String msg) throws IOException {
-        byte[] data = msg.getBytes(StandardCharsets.UTF_8);
+    public void broadcast(byte[] data) throws IOException {
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.setBroadcast(true);
             InetAddress address = InetAddress.getByName("255.255.255.255");
             DatagramPacket packet = new DatagramPacket(data, data.length, address, port);
             socket.send(packet);
-            IO.println("Reached sending");
         }
     }
 
-    public void sendMessage(Message msg) throws IOException {
-        byte[] data = mapper.writeValueAsBytes(msg);
+    public void unicast(InetSocketAddress address, byte[] data) throws IOException {
         try (DatagramSocket socket = new DatagramSocket()) {
-            socket.setBroadcast(true);
-            InetAddress address = InetAddress.getByName("255.255.255.255");
-            DatagramPacket packet = new DatagramPacket(data, data.length, address, port);
+            DatagramPacket packet = new DatagramPacket(data, data.length, address);
             socket.send(packet);
-            IO.println("Reached sending");
         }
+    }
+
+    public void send(Message msg) throws IOException {
+        byte[] data = mapper.writeValueAsBytes(msg);
+        broadcast(data);
+    }
+
+    public void send(InetSocketAddress address, Message msg) throws IOException {
+        byte[] data = mapper.writeValueAsBytes(msg);
+        unicast(address, data);
+    }
+
+    public void join(String name) throws IOException {
+        send(new Message("lanchat", MessageType.JOIN, name, ""));
     }
 
     public void receive() {
@@ -53,11 +63,12 @@ public class Chat {
 
         try (DatagramSocket socket = new DatagramSocket(port);) {
             while (true) {
+                in.setLength(buf.length);
                 socket.receive(in);
-
+                InetSocketAddress sender = (InetSocketAddress) in.getSocketAddress();
                 try {
-                    Message msg = mapper.readValue(in.getData(), Message.class);
-                    IO.println("[general] " + msg.author() + ": " + msg.text());
+                    Message msg = mapper.readValue(in.getData(), in.getOffset(), in.getLength(), Message.class);
+                    handleMsg(msg, sender);
                 } catch (JsonProcessingException e) {
                     System.err.println("Ignored malformed message: " + e.getOriginalMessage());
                 }
@@ -68,4 +79,34 @@ public class Chat {
             System.err.println("Receive failed: " + e.getMessage());
         }
     }
+
+    public void handleMsg(Message msg, InetSocketAddress sender) throws IOException {
+        switch (msg.type()) {
+            case MessageType.CHAT -> handleChat(msg);
+            case MessageType.JOIN -> handleJoin(msg, sender);
+            case MessageType.WELCOME -> handleWelcome(msg);
+            case MessageType.NAME_TAKEN -> handleNameTaken(msg);
+            case null, default -> {}
+        }
+    }
+
+    void handleChat(Message msg){
+        IO.println("[general] " + msg.author() + ": " + msg.text());
+    };
+
+    // Someone else sent Join request to me
+    void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
+        if (msg.author().equals(name)) {
+            send(sender, new Message("lanchat", MessageType.NAME_TAKEN, name, ""));
+        }
+        //else add to routing table.
+    };
+
+    void handleWelcome(Message msg) {
+        //add to routing table
+    };
+
+    void handleNameTaken(Message msg) {
+        throw new IllegalArgumentException("This name is already taken");
+    };
 }
