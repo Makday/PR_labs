@@ -44,6 +44,7 @@ public class Main {
             Message msg = new Message("lanchat", "Cr", "ok, let's try");
             Chat chat = new Chat(port);
             chat.sendMessage(msg);
+            Thread.sleep(2000);
         } catch (IllegalArgumentException e) {
             System.err.println("error: " + e.getMessage());
             System.err.println("usage: java lanchat <name> <port>");
