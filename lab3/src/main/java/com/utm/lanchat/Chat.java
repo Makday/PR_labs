@@ -11,10 +11,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class Chat {
-    private static int MESSAGE_LIMIT = 500;
+    private final DatagramSocket sharedSocket;   // bound to the chat port, receives broadcasts
+    private final DatagramSocket privateSocket;  // ephemeral port, sends everything, receives unicast
+
+    private static final int MESSAGE_LIMIT = 500;
     private String name;
-    private ObjectMapper mapper;
-    private Thread receiver;
+    private final ObjectMapper mapper;
     private final int port;
 
     private UserTable userTable;
@@ -23,28 +25,36 @@ public class Chat {
         this.name = name;
         this.port = port;
         this.mapper = new ObjectMapper();
-
-        this.receiver = new Thread(this::receive, "chat-receiver");
-        this.receiver.setDaemon(true);
-        this.receiver.start();
-
         this.userTable = new UserTable();
+
+        sharedSocket = new DatagramSocket(null);
+        sharedSocket.setReuseAddress(true);
+        sharedSocket.bind(new InetSocketAddress(port));
+
+        privateSocket = new DatagramSocket(0);
+        privateSocket.setBroadcast(true);
+    }
+
+    public void start() {
+        startReceiver(sharedSocket, "shared-receiver");
+        startReceiver(privateSocket, "private-receiver");
+    }
+
+    private void startReceiver(DatagramSocket socket, String threadName) {
+        Thread t = new Thread(() -> receive(socket), threadName);
+        t.setDaemon(true);
+        t.start();
     }
     
     public void broadcast(byte[] data) throws IOException {
-        try (DatagramSocket socket = new DatagramSocket()) {
-            socket.setBroadcast(true);
-            InetAddress address = InetAddress.getByName("255.255.255.255");
-            DatagramPacket packet = new DatagramPacket(data, data.length, address, port);
-            socket.send(packet);
-        }
+        InetSocketAddress address = new InetSocketAddress("255.255.255.255", port);
+        DatagramPacket packet = new DatagramPacket(data, data.length, address);
+        privateSocket.send(packet);
     }
 
     public void unicast(InetSocketAddress address, byte[] data) throws IOException {
-        try (DatagramSocket socket = new DatagramSocket()) {
-            DatagramPacket packet = new DatagramPacket(data, data.length, address);
-            socket.send(packet);
-        }
+        DatagramPacket packet = new DatagramPacket(data, data.length, address);
+        privateSocket.send(packet);
     }
 
     public void send(Message msg) throws IOException {
@@ -57,30 +67,32 @@ public class Chat {
         unicast(address, data);
     }
 
-    public void join(String name) throws IOException {
+    public void join() throws IOException {
         send(new Message("lanchat", MessageType.JOIN, name, ""));
     }
 
-    public void receive() {
+    public void receive(DatagramSocket socket) {
         byte[] buf = new byte[1024];
         DatagramPacket in = new DatagramPacket(buf, buf.length);
-
-        try (DatagramSocket socket = new DatagramSocket(port);) {
-            while (true) {
-                in.setLength(buf.length);
+        while (!socket.isClosed()) {
+            in.setLength(buf.length);
+            
+            try {
                 socket.receive(in);
-                InetSocketAddress sender = (InetSocketAddress) in.getSocketAddress();
-                try {
-                    Message msg = mapper.readValue(in.getData(), in.getOffset(), in.getLength(), Message.class);
-                    handleMsg(msg, sender);
-                } catch (JsonProcessingException e) {
-                    System.err.println("Ignored malformed message: " + e.getOriginalMessage());
-                }
+            } catch (SocketException e) {
+                break;
+            } catch (IOException e) {
+                System.err.println("Receive failed: " + e.getMessage());
+                break;
             }
-        } catch (SocketException e) {
-            System.err.println("Socket error on port " + port + ": " + e.getMessage());
-        } catch (IOException e) {
-            System.err.println("Receive failed: " + e.getMessage());
+
+            InetSocketAddress sender = (InetSocketAddress) in.getSocketAddress();
+            try {
+                Message msg = mapper.readValue(in.getData(), in.getOffset(), in.getLength(), Message.class);
+                handleMsg(msg, sender);
+            } catch (IOException | RuntimeException e) {
+                System.err.println("Dropped datagram from " + sender + ": " + e.getMessage());
+            }
         }
     }
 
@@ -96,7 +108,7 @@ public class Chat {
 
     void handleChat(Message msg){
         IO.println("[general] " + msg.author() + ": " + msg.text());
-    };
+    }
 
     // Someone else sent Join request to me
     void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
@@ -104,15 +116,16 @@ public class Chat {
             send(sender, new Message("lanchat", MessageType.NAME_TAKEN, name, ""));
         } else {
             userTable.insert(msg.author(), sender);
+            send(sender, new Message("lanchat", MessageType.WELCOME, name, ""));
         }
-    };
+    }
 
     // Someone else welcomes me, I acknowledge him and add to my routing table to remember
     void handleWelcome(Message msg, InetSocketAddress sender) {
         userTable.insert(msg.author(), sender);
-    };
+    }
 
     void handleNameTaken(Message msg) {
         throw new IllegalArgumentException("This name is already taken");
-    };
+    }
 }
