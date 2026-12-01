@@ -33,14 +33,14 @@ public class Chat implements DatagramHandler{
     });
     private volatile boolean nameTaken = false;
 
-    public Chat(String name, int port, ChatListener listener) throws IOException {
+    public Chat(String name, int port, ChatListener listener, Transport transport) throws IOException {
         this.name = name;
         this.listener = listener;
-        this.transport = new Transport(port, this);
+        this.transport = transport;
     }
 
     public void start() {
-        transport.start();
+        transport.start(this);
         scheduler.scheduleAtFixedRate(this::tick, HEARTBEAT_MS, HEARTBEAT_MS, TimeUnit.MILLISECONDS);
     }
 

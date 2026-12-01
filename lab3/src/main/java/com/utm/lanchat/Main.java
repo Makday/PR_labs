@@ -1,6 +1,10 @@
 package com.utm.lanchat;
 
+import java.nio.file.Path;
+
 import com.utm.lanchat.chat.Chat;
+import com.utm.lanchat.net.Transport;
+import com.utm.lanchat.net.UdpTransport;
 import com.utm.lanchat.protocol.Protocol;
 import com.utm.lanchat.ui.Cli;
 import com.utm.lanchat.ui.ConsoleView;
@@ -28,10 +32,18 @@ public class Main {
             int port = parsePort(args[1]);
 
             System.out.println("lanchat starting as " + name + " on port " + port);
-            Chat chat = new Chat(name, port, new ConsoleView());
+
+            Transport transport = new Logger(
+                new UdpTransport(port),
+                port,
+                Path.of("lanchat-" + name + "-" + port + ".log"));
+
+            Chat chat = new Chat(name, port, new ConsoleView(), transport);
+            
             chat.start();
             chat.join();
             new Cli(chat).run();
+
         } catch (IllegalArgumentException e) {
             System.err.println("error: " + e.getMessage());
             System.err.println("usage: java lanchat <name> <port>");
