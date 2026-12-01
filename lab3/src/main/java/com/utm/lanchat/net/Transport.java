@@ -1,4 +1,4 @@
-package com.utm.lanchat;
+package com.utm.lanchat.net;
 
 import java.io.IOException;
 import java.net.DatagramPacket;

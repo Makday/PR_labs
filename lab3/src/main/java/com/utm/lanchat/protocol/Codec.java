@@ -1,9 +1,10 @@
-package com.utm.lanchat;
+package com.utm.lanchat.protocol;
 
 import java.io.IOException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.utm.lanchat.chat.Chat;
 
 public class Codec {
     private static final String APP = "lanchat";

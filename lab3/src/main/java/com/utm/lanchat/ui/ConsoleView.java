@@ -1,6 +1,8 @@
-package com.utm.lanchat;
+package com.utm.lanchat.ui;
 
 import java.util.Set;
+
+import com.utm.lanchat.chat.ChatListener;
 
 public class ConsoleView implements ChatListener {
     @Override

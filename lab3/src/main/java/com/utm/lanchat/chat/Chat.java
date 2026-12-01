@@ -1,4 +1,4 @@
-package com.utm.lanchat;
+package com.utm.lanchat.chat;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -7,6 +7,13 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+
+import com.utm.lanchat.net.DatagramHandler;
+import com.utm.lanchat.net.Transport;
+import com.utm.lanchat.protocol.Codec;
+import com.utm.lanchat.protocol.Message;
+import com.utm.lanchat.protocol.MessageType;
+import com.utm.lanchat.ui.ConsoleView;
 
 public class Chat implements DatagramHandler{
     public static final int MESSAGE_LIMIT = 500;

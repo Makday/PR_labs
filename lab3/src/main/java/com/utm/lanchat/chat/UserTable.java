@@ -1,4 +1,4 @@
-package com.utm.lanchat;
+package com.utm.lanchat.chat;
 
 import java.net.InetSocketAddress;
 import java.util.ArrayList;

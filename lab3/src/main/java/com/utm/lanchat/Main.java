@@ -1,5 +1,8 @@
 package com.utm.lanchat;
 
+import com.utm.lanchat.chat.Chat;
+import com.utm.lanchat.ui.Cli;
+
 public class Main {
 
     static final int MAX_NAME_LENGTH = 20;

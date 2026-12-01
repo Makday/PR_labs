@@ -1,7 +1,9 @@
-package com.utm.lanchat;
+package com.utm.lanchat.ui;
 
 import java.io.IOException;
 import java.util.Map;
+
+import com.utm.lanchat.chat.Chat;
 
 @FunctionalInterface
 interface Command { void run(String args) throws IOException; }
