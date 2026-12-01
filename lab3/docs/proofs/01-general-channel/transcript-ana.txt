@@ -1,0 +1,8 @@
+lanchat starting as ana on port 45201
+* ion joined the chat
+* maria joined the chat
+hello everyone
+[general] ana: hello everyone
+[general] ion: hi Ana, this is Ion
+[general] maria: third peer here
+/quit

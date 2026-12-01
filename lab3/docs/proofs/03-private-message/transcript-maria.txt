@@ -1,0 +1,8 @@
+lanchat starting as maria on port 45203
+* ion joined the chat
+* ana joined the chat
+general channel still works
+[general] maria: general channel still works
+* ana left the chat
+* ion left the chat
+/quit

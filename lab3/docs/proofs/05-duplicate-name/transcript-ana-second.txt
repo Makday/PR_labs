@@ -1,0 +1,2 @@
+lanchat starting as ana on port 45205
+error: name 'ana' is already in use

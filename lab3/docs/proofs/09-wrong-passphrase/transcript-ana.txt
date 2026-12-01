@@ -1,0 +1,7 @@
+lanchat starting as ana on port 45209
+* ion joined the chat
+* maria joined the chat
+Dropped datagram from /172.18.6.253:46425: decryption failed (wrong passphrase or tampered message)
+general channel is not encrypted
+[general] ana: general channel is not encrypted
+/quit

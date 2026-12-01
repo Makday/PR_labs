@@ -1,0 +1,11 @@
+lanchat starting as ion on port 45208
+* ana joined the chat
+Dropped datagram from /172.18.6.253:53929: Illegal character ((CTRL-CHAR, code 1)): only regular white space (\r, \n, \t) is allowed between tokens
+ at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 2]
+Dropped datagram from /172.18.6.253:53929: not a lanchat message
+Dropped datagram from /172.18.6.253:53929: message too long (600 > 500)
+[general] ana: still working after the garbage
+/users
+* online: ana
+* ana left the chat
+/quit
