@@ -4,25 +4,23 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.UUID;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 public class Chat implements DatagramHandler{
-    private static final int MESSAGE_LIMIT = 500;
+    public static final int MESSAGE_LIMIT = 500;
     private static final int JOIN_WAIT_MS = 1000;
     private volatile boolean joining = false;
 
     private final String name;
     private final String id = UUID.randomUUID().toString();
     private final Transport transport;
-    private final ObjectMapper mapper;
+    private final Codec codec;
 
     private final UserTable userTable;
 
     public Chat(String name, int port) throws IOException {
         this.name = name;
-        transport = new Transport(port, this);
-        this.mapper = new ObjectMapper();
         this.userTable = new UserTable();
+        transport = new Transport(port, this);
+        codec = new Codec();
     }
 
     public void start() { transport.start(); }
@@ -36,12 +34,12 @@ public class Chat implements DatagramHandler{
     }
     
     private void send(Message msg) throws IOException {
-        byte[] data = mapper.writeValueAsBytes(msg);
+        byte[] data = codec.encode(msg);
         transport.broadcast(data);
     }
 
     private void send(InetSocketAddress address, Message msg) throws IOException {
-        byte[] data = mapper.writeValueAsBytes(msg);
+        byte[] data = codec.encode(msg);
         transport.unicast(address, data);
     }
 
@@ -68,20 +66,11 @@ public class Chat implements DatagramHandler{
     @Override
     public void onDatagram(byte[] data, InetSocketAddress sender) {
         try {
-            Message msg = mapper.readValue(data, Message.class);
-            validate(msg);
+            Message msg = codec.decode(data);
             handleMsg(msg, sender);
         } catch (IOException | RuntimeException e) {
             System.err.println("Dropped datagram from " + sender + ": " + e.getMessage());
         }
-    }
-
-    private void validate(Message msg) {
-        if (!msg.app().equals("lanchat")) throw new IllegalArgumentException("not a lanchat message");
-        if (msg.type() == null) throw new IllegalArgumentException("missing type");
-        if (msg.id() == null) throw new IllegalArgumentException("missing id");
-        // TODO: validate the name as well, I have not implemented shit for it
-        if (msg.text() != null && msg.text().length() > MESSAGE_LIMIT) throw new IllegalArgumentException("text too long");
     }
 
     private void handleMsg(Message msg, InetSocketAddress sender) throws IOException {
