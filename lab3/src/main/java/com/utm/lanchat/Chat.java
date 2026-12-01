@@ -57,7 +57,7 @@ public class Chat implements DatagramHandler{
         }
         InetSocketAddress dest = userTable.get(to);
         if (dest == null) throw new IllegalArgumentException("user '" + to + "' is not online");
-        send(dest, msg(MessageType.CHAT, text));
+        send(dest, msg(MessageType.PRIVATE, text));
     }
 
     public void join() throws IOException, InterruptedException {
@@ -93,6 +93,7 @@ public class Chat implements DatagramHandler{
             case MessageType.CHAT -> handleChat(msg);
             case MessageType.JOIN -> handleJoin(msg, sender);
             case MessageType.WELCOME -> handleWelcome(msg, sender);
+            case MessageType.PRIVATE -> handlePrivate(msg, sender);
             case MessageType.NAME_TAKEN -> handleNameTaken(msg);
             case MessageType.LEAVE -> handleLeave(msg);
             case null, default -> {}
@@ -120,6 +121,11 @@ public class Chat implements DatagramHandler{
     private void handleWelcome(Message msg, InetSocketAddress sender) {
         if (msg.id().equals(id) || msg.author().equals(name)) return;   // not from me, not a name clash
         userTable.insert(msg.author(), sender);
+    }
+
+    private void handlePrivate(Message msg, InetSocketAddress sender) {
+        if (msg.id().equals(id)) return;
+        IO.println("[private] " + msg.author() + ": " + msg.text());
     }
 
     private void handleNameTaken(Message msg) {

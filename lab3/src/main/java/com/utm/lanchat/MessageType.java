@@ -1,3 +1,3 @@
 package com.utm.lanchat;
 
-public enum MessageType { CHAT, JOIN, WELCOME, NAME_TAKEN, LEAVE }
+public enum MessageType { CHAT, JOIN, WELCOME, PRIVATE, NAME_TAKEN, LEAVE }

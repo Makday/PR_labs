@@ -44,7 +44,8 @@ public class Main {
             Chat chat = new Chat(name, port);
             chat.start();      // receivers first
             chat.join();       // try to join the chat
-            chat.sendChat("Something like a test string");
+            //chat.sendChat("Something like a test string");
+            new Cli(chat).run();
         } catch (IllegalArgumentException e) {
             System.err.println("error: " + e.getMessage());
             System.err.println("usage: java lanchat <name> <port>");
