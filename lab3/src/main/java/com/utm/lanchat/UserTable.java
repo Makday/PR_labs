@@ -1,29 +1,40 @@
 package com.utm.lanchat;
 
 import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class UserTable {
-    private final Map<String, InetSocketAddress> table = new ConcurrentHashMap<>(); // Name -> socket
+    private final Map<String, Peer> table = new ConcurrentHashMap<>(); // Name -> peer
 
     public UserTable(){}
 
-    public void insert(String name, String IP, int port) {
-        table.put(name, new InetSocketAddress(IP, port));
-    }
-
-    public void insert(String name, InetSocketAddress address) {
-        table.put(name, address);
+    public boolean insert(String name, String id, InetSocketAddress address, long now) {
+        Peer old = table.put(name, new Peer(id, address, now));
+        return old == null;
     }
 
     public InetSocketAddress get(String name) {
-        return table.get(name);
+        Peer peer = table.get(name);
+        return peer == null ? null : peer.address();
     }
 
-    public void remove(String name) {
-        table.remove(name);
+    public boolean remove(String name) {
+        return table.remove(name) != null;
+    }
+
+    public List<String> removeExpired(long now, long timeoutMs) {
+        List<String> removed = new ArrayList<>();
+        for (var entry : table.entrySet()) {
+            if (now - entry.getValue().lastHeard() > timeoutMs
+                    && table.remove(entry.getKey(), entry.getValue())) {
+                removed.add(entry.getKey());
+            }
+        }
+        return removed;
     }
 
     public Set<String> names() {

@@ -4,11 +4,24 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 public class Chat implements DatagramHandler{
     public static final int MESSAGE_LIMIT = 500;
     private static final int JOIN_WAIT_MS = 1000;
+
+    private static final int HEARTBEAT_MS = 5000;
+    private static final int TIMEOUT_MS = 15000;
     private volatile boolean joining = false;
+
+    private final ScheduledExecutorService scheduler =
+        Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "heartbeat");
+            t.setDaemon(true);
+            return t;
+        });
 
     private final String name;
     private final String id = UUID.randomUUID().toString();
@@ -26,7 +39,10 @@ public class Chat implements DatagramHandler{
         consoleView = new ConsoleView();
     }
 
-    public void start() { transport.start(); }
+    public void start() {
+        transport.start();
+        scheduler.scheduleAtFixedRate(this::tick, HEARTBEAT_MS, HEARTBEAT_MS, TimeUnit.MILLISECONDS);
+    }
 
     private Message msg(MessageType type, String text) {
         return new Message("lanchat", type, id, name, text);
@@ -72,12 +88,23 @@ public class Chat implements DatagramHandler{
     public void quit() throws IOException {
         send(msg(MessageType.LEAVE));
         transport.close();
+        scheduler.shutdownNow();
         System.exit(0);
     }
 
     public void printUsers() {
         Set<String> names = userTable.names();
         consoleView.onUsers(names);
+    }
+
+    private void tick() {
+        try {
+            send(msg(MessageType.HEARTBEAT));
+            for (String gone : userTable.removeExpired(System.currentTimeMillis(), TIMEOUT_MS))
+                consoleView.onLeft(gone);
+        } catch (IOException | RuntimeException e) {
+            System.err.println("heartbeat failed: " + e.getMessage());
+        }
     }
 
     @Override
@@ -95,8 +122,9 @@ public class Chat implements DatagramHandler{
             case MessageType.CHAT -> handleChat(msg);
             case MessageType.JOIN -> handleJoin(msg, sender);
             case MessageType.WELCOME -> handleWelcome(msg, sender);
-            case MessageType.PRIVATE -> handlePrivate(msg);
+            case MessageType.PRIVATE -> handlePrivate(msg, sender);
             case MessageType.NAME_TAKEN -> handleNameTaken(msg);
+            case MessageType.HEARTBEAT -> handleHeartBeat(msg, sender);
             case MessageType.LEAVE -> handleLeave(msg);
             case null, default -> {}
         }
@@ -109,26 +137,25 @@ public class Chat implements DatagramHandler{
 
     // Someone else sent Join request to me
     private void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
-        if(msg.id().equals(id)) return;     // my own echo
-
+        if (msg.id().equals(id)) return;
         if (msg.author().equals(name)) {
             send(sender, msg(MessageType.NAME_TAKEN));
-        } else {
-            userTable.insert(msg.author(), sender);
-            send(sender, msg(MessageType.WELCOME));
-            consoleView.onJoined(msg.author());
+            return;
         }
+        touch(msg, sender);
+        send(sender, msg(MessageType.WELCOME));
     }
 
     // Someone else welcomes me, I acknowledge him and add to my routing table to remember
     private void handleWelcome(Message msg, InetSocketAddress sender) {
-        if (msg.id().equals(id) || msg.author().equals(name)) return;   // not from me, not a name clash
-        userTable.insert(msg.author(), sender);
+        if (msg.id().equals(id) || msg.author().equals(name)) return;
+        touch(msg, sender);
     }
 
-    private void handlePrivate(Message msg) {
+    private void handlePrivate(Message msg, InetSocketAddress sender) {
         if (msg.text() == null) return;
         if (msg.id().equals(id)) return;
+        touch(msg, sender);
         consoleView.onPrivate(msg.author(), msg.text());
     }
 
@@ -140,9 +167,18 @@ public class Chat implements DatagramHandler{
         System.exit(1);
     }
 
+    private void handleHeartBeat(Message msg, InetSocketAddress sender) {
+        if (msg.id().equals(id)) return;
+        touch(msg, sender);
+    }
+
+    private void touch(Message msg, InetSocketAddress sender) {
+        boolean isNew = userTable.insert(msg.author(), msg.id(), sender, System.currentTimeMillis());
+        if (isNew) consoleView.onJoined(msg.author());
+    }
+
     private void handleLeave(Message msg) {
         if (msg.id().equals(id)) return;
-        userTable.remove(msg.author());
-        consoleView.onLeft(msg.author());
+        if (userTable.remove(msg.author())) consoleView.onLeft(msg.author());
     }
 }
