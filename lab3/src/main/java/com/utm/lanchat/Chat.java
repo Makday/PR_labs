@@ -3,19 +3,20 @@ package com.utm.lanchat;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketException;
+import java.util.UUID;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class Chat {
+    private static final int MESSAGE_LIMIT = 500;
+
     private final DatagramSocket sharedSocket;   // bound to the chat port, receives broadcasts
     private final DatagramSocket privateSocket;  // ephemeral port, sends everything, receives unicast
 
-    private static final int MESSAGE_LIMIT = 500;
     private String name;
+    private final String id = UUID.randomUUID().toString();
     private final ObjectMapper mapper;
     private final int port;
 
@@ -33,6 +34,14 @@ public class Chat {
 
         privateSocket = new DatagramSocket(0);
         privateSocket.setBroadcast(true);
+    }
+
+    private Message msg(MessageType type, String text) {
+        return new Message("lanchat", type, id, name, text);
+    }
+
+    private Message msg(MessageType type) {
+        return new Message("lanchat", type, id, name, "");
     }
 
     public void start() {
@@ -68,7 +77,7 @@ public class Chat {
     }
 
     public void join() throws IOException {
-        send(new Message("lanchat", MessageType.JOIN, name, ""));
+        send(msg(MessageType.JOIN));
     }
 
     public void receive(DatagramSocket socket) {
@@ -112,11 +121,13 @@ public class Chat {
 
     // Someone else sent Join request to me
     void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
+        if(msg.id().equals(id)) return;     // my own echo
+
         if (msg.author().equals(name)) {
-            send(sender, new Message("lanchat", MessageType.NAME_TAKEN, name, ""));
+            send(sender, msg(MessageType.NAME_TAKEN));
         } else {
             userTable.insert(msg.author(), sender);
-            send(sender, new Message("lanchat", MessageType.WELCOME, name, ""));
+            send(sender, msg(MessageType.WELCOME));
         }
     }
 
@@ -126,6 +137,7 @@ public class Chat {
     }
 
     void handleNameTaken(Message msg) {
-        throw new IllegalArgumentException("This name is already taken");
+        System.err.println("error: name '" + name + "' is already in use");
+        System.exit(1);
     }
 }
