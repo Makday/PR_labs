@@ -2,7 +2,6 @@ package com.utm.lanchat.chat;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -13,37 +12,31 @@ import com.utm.lanchat.net.Transport;
 import com.utm.lanchat.protocol.Codec;
 import com.utm.lanchat.protocol.Message;
 import com.utm.lanchat.protocol.MessageType;
-import com.utm.lanchat.ui.ConsoleView;
+import static com.utm.lanchat.protocol.MessageType.*;
+import com.utm.lanchat.protocol.Protocol;
 
 public class Chat implements DatagramHandler{
-    public static final int MESSAGE_LIMIT = 500;
     private static final int JOIN_WAIT_MS = 1000;
-
     private static final int HEARTBEAT_MS = 5000;
     private static final int TIMEOUT_MS = 15000;
-    private volatile boolean joining = false;
-
-    private final ScheduledExecutorService scheduler =
-        Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "heartbeat");
-            t.setDaemon(true);
-            return t;
-        });
 
     private final String name;
     private final String id = UUID.randomUUID().toString();
+    private final ChatListener listener;
+    private final UserTable userTable = new UserTable();
+    private final Codec codec = new Codec();
     private final Transport transport;
-    private final Codec codec;
-    private final ConsoleView consoleView;
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "heartbeat");
+        t.setDaemon(true);
+        return t;
+    });
+    private volatile boolean nameTaken = false;
 
-    private final UserTable userTable;
-
-    public Chat(String name, int port) throws IOException {
+    public Chat(String name, int port, ChatListener listener) throws IOException {
         this.name = name;
-        this.userTable = new UserTable();
-        codec = new Codec();
-        transport = new Transport(port, this);
-        consoleView = new ConsoleView();
+        this.listener = listener;
+        this.transport = new Transport(port, this);
     }
 
     public void start() {
@@ -51,64 +44,55 @@ public class Chat implements DatagramHandler{
         scheduler.scheduleAtFixedRate(this::tick, HEARTBEAT_MS, HEARTBEAT_MS, TimeUnit.MILLISECONDS);
     }
 
-    private Message msg(MessageType type, String text) {
-        return new Message("lanchat", type, id, name, text);
-    }
-
-    private Message msg(MessageType type) {
-        return new Message("lanchat", type, id, name, "");
-    }
-    
-    private void send(Message msg) throws IOException {
-        byte[] data = codec.encode(msg);
-        transport.broadcast(data);
-    }
-
-    private void send(InetSocketAddress address, Message msg) throws IOException {
-        byte[] data = codec.encode(msg);
-        transport.unicast(address, data);
-    }
-
-    public void sendChat(String text) throws IOException {
-        if (text.length() > MESSAGE_LIMIT) {
-            throw new IllegalArgumentException("message too long (" + text.length() + " > " + MESSAGE_LIMIT + " characters)");
-        }
-        send(msg(MessageType.CHAT, text));
-    }
-
-    public void sendPrivate(String to, String text) throws IOException {
-        if (text.length() > MESSAGE_LIMIT) {
-            throw new IllegalArgumentException("message too long (" + text.length() + " > " + MESSAGE_LIMIT + " characters)");
-        }
-        InetSocketAddress dest = userTable.get(to);
-        if (dest == null) throw new IllegalArgumentException("user '" + to + "' is not online");
-        send(dest, msg(MessageType.PRIVATE, text));
-    }
-
     public void join() throws IOException, InterruptedException {
-        joining = true;
-        send(msg(MessageType.JOIN));
-        Thread.sleep(JOIN_WAIT_MS); 
-        joining = false;
+        broadcast(JOIN);
+        Thread.sleep(JOIN_WAIT_MS);                  // WELCOME / NAME_TAKEN replies arrive meanwhile
+        if (nameTaken) {
+            close();
+            throw new IllegalStateException("name '" + name + "' is already in use");
+        }
     }
 
     public void quit() throws IOException {
-        send(msg(MessageType.LEAVE));
-        transport.close();
+        try { broadcast(LEAVE); } finally { close(); }
+    }
+    private void close() {
         scheduler.shutdownNow();
-        System.exit(0);
+        transport.close();
+    }
+
+    private void broadcast(MessageType type) throws IOException { broadcast(type, ""); }
+
+    private void broadcast(MessageType type, String text) throws IOException {
+        transport.broadcast(codec.encode(new Message(Protocol.APP, type, id, name, text)));
+    }
+
+     private void unicast(InetSocketAddress to, MessageType type, String text) throws IOException {
+        transport.unicast(to, codec.encode(new Message(Protocol.APP, type, id, name, text)));
+    }
+
+    private static long now() { return System.currentTimeMillis(); }
+
+    public void sendChat(String text) throws IOException {
+        Protocol.checkLength(text);
+        broadcast(CHAT, text);
+    }
+
+    public void sendPrivate(String to, String text) throws IOException {
+        Protocol.checkLength(text);
+        InetSocketAddress dest = userTable.get(to);
+        if (dest == null) throw new IllegalArgumentException("user '" + to + "' is not online");
+        unicast(dest, PRIVATE, text);
     }
 
     public void printUsers() {
-        Set<String> names = userTable.names();
-        consoleView.onUsers(names);
+        listener.onUsers(userTable.names());
     }
 
-    private void tick() {
+     private void tick() {
         try {
-            send(msg(MessageType.HEARTBEAT));
-            for (String gone : userTable.removeExpired(System.currentTimeMillis(), TIMEOUT_MS))
-                consoleView.onLeft(gone);
+            broadcast(HEARTBEAT);
+            userTable.removeExpired(now(), TIMEOUT_MS).forEach(listener::onLeft);
         } catch (IOException | RuntimeException e) {
             System.err.println("heartbeat failed: " + e.getMessage());
         }
@@ -116,76 +100,40 @@ public class Chat implements DatagramHandler{
 
     @Override
     public void onDatagram(byte[] data, InetSocketAddress sender) {
+        Message msg;
         try {
-            Message msg = codec.decode(data);
-            handleMsg(msg, sender);
+            msg = codec.decode(data);
         } catch (IOException | RuntimeException e) {
             System.err.println("Dropped datagram from " + sender + ": " + e.getMessage());
-        }
-    }
-
-    private void handleMsg(Message msg, InetSocketAddress sender) throws IOException {
-        switch (msg.type()) {
-            case MessageType.CHAT -> handleChat(msg);
-            case MessageType.JOIN -> handleJoin(msg, sender);
-            case MessageType.WELCOME -> handleWelcome(msg, sender);
-            case MessageType.PRIVATE -> handlePrivate(msg, sender);
-            case MessageType.NAME_TAKEN -> handleNameTaken(msg);
-            case MessageType.HEARTBEAT -> handleHeartBeat(msg, sender);
-            case MessageType.LEAVE -> handleLeave(msg);
-            case null, default -> {}
-        }
-    }
-
-    private void handleChat(Message msg){
-        if (msg.text() == null) return;
-        consoleView.onChat(msg.author(), msg.text());
-    }
-
-    // Someone else sent Join request to me
-    private void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
-        if (msg.id().equals(id)) return;
-        if (msg.author().equals(name)) {
-            send(sender, msg(MessageType.NAME_TAKEN));
             return;
         }
-        touch(msg, sender);
-        send(sender, msg(MessageType.WELCOME));
+        try {
+            dispatch(msg, sender);
+        } catch (IOException e) {
+            System.err.println("Handler failed: " + e.getMessage());
+        }
     }
 
-    // Someone else welcomes me, I acknowledge him and add to my routing table to remember
-    private void handleWelcome(Message msg, InetSocketAddress sender) {
-        if (msg.id().equals(id) || msg.author().equals(name)) return;
-        touch(msg, sender);
+    private void dispatch(Message msg, InetSocketAddress from) throws IOException {
+        if (msg.id().equals(id)) {                         // my own broadcast coming back
+            if (msg.type() == CHAT) listener.onChat(msg.author(), msg.text());   // the author sees it once
+            return;
+        }
+        if (msg.author().equals(name)) {                   // another process using my name
+            if (msg.type() == NAME_TAKEN) nameTaken = true;
+            else if (msg.type() == JOIN) unicast(from, NAME_TAKEN, "");
+            return;
+        }
+        if (msg.type() != LEAVE && userTable.seen(msg.author(), msg.id(), from, now()))
+            listener.onJoined(msg.author());               // any message proves the peer is alive
+
+        switch (msg.type()) {
+            case JOIN    -> unicast(from, WELCOME, "");
+            case CHAT    -> listener.onChat(msg.author(), msg.text());
+            case PRIVATE -> listener.onPrivate(msg.author(), msg.text());
+            case LEAVE   -> { if (userTable.remove(msg.author(), msg.id())) listener.onLeft(msg.author()); }
+            default      -> {}                             // WELCOME, HEARTBEAT, NAME_TAKEN: nothing more to do
+        }
     }
 
-    private void handlePrivate(Message msg, InetSocketAddress sender) {
-        if (msg.text() == null) return;
-        if (msg.id().equals(id)) return;
-        touch(msg, sender);
-        consoleView.onPrivate(msg.author(), msg.text());
-    }
-
-    private void handleNameTaken(Message msg) {
-        if (!joining) return;                          // only meaningful during my join
-        if (msg.id().equals(id)) return;               // not my own message
-        if (!msg.author().equals(name)) return;        // it must be about MY name
-        System.err.println("error: name '" + name + "' is already in use");
-        System.exit(1);
-    }
-
-    private void handleHeartBeat(Message msg, InetSocketAddress sender) {
-        if (msg.id().equals(id)) return;
-        touch(msg, sender);
-    }
-
-    private void touch(Message msg, InetSocketAddress sender) {
-        boolean isNew = userTable.insert(msg.author(), msg.id(), sender, System.currentTimeMillis());
-        if (isNew) consoleView.onJoined(msg.author());
-    }
-
-    private void handleLeave(Message msg) {
-        if (msg.id().equals(id)) return;
-        if (userTable.remove(msg.author())) consoleView.onLeft(msg.author());
-    }
 }

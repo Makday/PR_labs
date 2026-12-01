@@ -26,6 +26,24 @@ public class UserTable {
         return table.remove(name) != null;
     }
 
+    public boolean seen(String name, String id, InetSocketAddress address, long now) {
+        boolean[] isNew = {false};
+        table.compute(name, (k, old) -> {
+            if (old == null) { isNew[0] = true; return new Peer(id, address, now); }
+            return old.id().equals(id) ? new Peer(id, address, now) : old;
+        });
+        return isNew[0];
+    }
+
+    public boolean remove(String name, String id) {
+        boolean[] removed = {false};
+        table.computeIfPresent(name, (k, p) -> {
+            if (p.id().equals(id)) { removed[0] = true; return null; }
+            return p;
+        });
+        return removed[0];
+    }
+
     public List<String> removeExpired(long now, long timeoutMs) {
         List<String> removed = new ArrayList<>();
         for (var entry : table.entrySet()) {
