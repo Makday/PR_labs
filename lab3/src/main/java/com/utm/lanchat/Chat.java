@@ -11,6 +11,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class Chat {
     private static final int MESSAGE_LIMIT = 500;
+    private static final int JOIN_WAIT_MS = 1000;
+    private volatile boolean joining = false;
 
     private final DatagramSocket sharedSocket;   // bound to the chat port, receives broadcasts
     private final DatagramSocket privateSocket;  // ephemeral port, sends everything, receives unicast
@@ -21,7 +23,7 @@ public class Chat {
     private final int port;
 
     private UserTable userTable;
-    
+
     public Chat(String name, int port) throws SocketException {
         this.name = name;
         this.port = port;
@@ -55,32 +57,42 @@ public class Chat {
         t.start();
     }
     
-    public void broadcast(byte[] data) throws IOException {
+    private void broadcast(byte[] data) throws IOException {
         InetSocketAddress address = new InetSocketAddress("255.255.255.255", port);
         DatagramPacket packet = new DatagramPacket(data, data.length, address);
         privateSocket.send(packet);
     }
 
-    public void unicast(InetSocketAddress address, byte[] data) throws IOException {
+    private void unicast(InetSocketAddress address, byte[] data) throws IOException {
         DatagramPacket packet = new DatagramPacket(data, data.length, address);
         privateSocket.send(packet);
     }
 
-    public void send(Message msg) throws IOException {
+    private void send(Message msg) throws IOException {
         byte[] data = mapper.writeValueAsBytes(msg);
         broadcast(data);
     }
 
-    public void send(InetSocketAddress address, Message msg) throws IOException {
+    private void send(InetSocketAddress address, Message msg) throws IOException {
         byte[] data = mapper.writeValueAsBytes(msg);
         unicast(address, data);
     }
 
-    public void join() throws IOException {
-        send(msg(MessageType.JOIN));
+    public void sendChat(String text) throws IOException {
+        if (text.length() > MESSAGE_LIMIT) {
+            throw new IllegalArgumentException("message too long (" + text.length() + " > " + MESSAGE_LIMIT + " characters)");
+        }
+        send(msg(MessageType.CHAT, text));
     }
 
-    public void receive(DatagramSocket socket) {
+    public void join() throws IOException, InterruptedException {
+        joining = true;
+        send(msg(MessageType.JOIN));
+        Thread.sleep(JOIN_WAIT_MS); 
+        joining = false;
+    }
+
+    private void receive(DatagramSocket socket) {
         byte[] buf = new byte[1024];
         DatagramPacket in = new DatagramPacket(buf, buf.length);
         while (!socket.isClosed()) {
@@ -105,7 +117,7 @@ public class Chat {
         }
     }
 
-    public void handleMsg(Message msg, InetSocketAddress sender) throws IOException {
+    private void handleMsg(Message msg, InetSocketAddress sender) throws IOException {
         switch (msg.type()) {
             case MessageType.CHAT -> handleChat(msg);
             case MessageType.JOIN -> handleJoin(msg, sender);
@@ -115,12 +127,12 @@ public class Chat {
         }
     }
 
-    void handleChat(Message msg){
+    private void handleChat(Message msg){
         IO.println("[general] " + msg.author() + ": " + msg.text());
     }
 
     // Someone else sent Join request to me
-    void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
+    private void handleJoin(Message msg, InetSocketAddress sender) throws IOException {
         if(msg.id().equals(id)) return;     // my own echo
 
         if (msg.author().equals(name)) {
@@ -132,11 +144,15 @@ public class Chat {
     }
 
     // Someone else welcomes me, I acknowledge him and add to my routing table to remember
-    void handleWelcome(Message msg, InetSocketAddress sender) {
+    private void handleWelcome(Message msg, InetSocketAddress sender) {
+        if (msg.id().equals(id) || msg.author().equals(name)) return;   // not from me, not a name clash
         userTable.insert(msg.author(), sender);
     }
 
-    void handleNameTaken(Message msg) {
+    private void handleNameTaken(Message msg) {
+        if (!joining) return;                          // only meaningful during my join
+        if (msg.id().equals(id)) return;               // not my own message
+        if (!msg.author().equals(name)) return;        // it must be about MY name
         System.err.println("error: name '" + name + "' is already in use");
         System.exit(1);
     }
