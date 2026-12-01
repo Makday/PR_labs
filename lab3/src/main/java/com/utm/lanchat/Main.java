@@ -3,11 +3,11 @@ package com.utm.lanchat;
 import java.nio.file.Path;
 
 import com.utm.lanchat.chat.Chat;
+import com.utm.lanchat.crypto.Crypto;
+import com.utm.lanchat.crypto.EncryptCodec;
 import com.utm.lanchat.net.Transport;
 import com.utm.lanchat.net.UdpTransport;
 import com.utm.lanchat.protocol.Codec;
-import com.utm.lanchat.protocol.Crypto;
-import com.utm.lanchat.protocol.EncryptCodec;
 import com.utm.lanchat.protocol.JsonCodec;
 import com.utm.lanchat.protocol.Protocol;
 import com.utm.lanchat.ui.Cli;

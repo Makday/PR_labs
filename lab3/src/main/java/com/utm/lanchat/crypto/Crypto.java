@@ -1,4 +1,4 @@
-package com.utm.lanchat.protocol;
+package com.utm.lanchat.crypto;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

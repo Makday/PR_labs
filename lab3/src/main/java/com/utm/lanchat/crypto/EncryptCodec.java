@@ -1,7 +1,12 @@
-package com.utm.lanchat.protocol;
+package com.utm.lanchat.crypto;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+
+import com.utm.lanchat.protocol.Codec;
+import com.utm.lanchat.protocol.Message;
+import com.utm.lanchat.protocol.MessageType;
+import com.utm.lanchat.protocol.Protocol;
 
 public class EncryptCodec implements Codec {
     private final Codec codec;
