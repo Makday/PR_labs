@@ -1,42 +1,31 @@
 package com.utm.lanchat;
 
 import java.io.IOException;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
-import java.net.SocketException;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-public class Chat {
+public class Chat implements DatagramHandler{
     private static final int MESSAGE_LIMIT = 500;
     private static final int JOIN_WAIT_MS = 1000;
     private volatile boolean joining = false;
 
-    private final DatagramSocket sharedSocket;   // bound to the chat port, receives broadcasts
-    private final DatagramSocket privateSocket;  // ephemeral port, sends everything, receives unicast
-
     private final String name;
     private final String id = UUID.randomUUID().toString();
+    private final Transport transport;
     private final ObjectMapper mapper;
-    private final int port;
 
     private final UserTable userTable;
 
-    public Chat(String name, int port) throws SocketException {
+    public Chat(String name, int port) throws IOException {
         this.name = name;
-        this.port = port;
+        transport = new Transport(port, this);
         this.mapper = new ObjectMapper();
         this.userTable = new UserTable();
-
-        sharedSocket = new DatagramSocket(null);
-        sharedSocket.setReuseAddress(true);
-        sharedSocket.bind(new InetSocketAddress(port));
-
-        privateSocket = new DatagramSocket(0);
-        privateSocket.setBroadcast(true);
     }
+
+    public void start() { transport.start(); }
 
     private Message msg(MessageType type, String text) {
         return new Message("lanchat", type, id, name, text);
@@ -45,37 +34,15 @@ public class Chat {
     private Message msg(MessageType type) {
         return new Message("lanchat", type, id, name, "");
     }
-
-    public void start() {
-        startReceiver(sharedSocket, "shared-receiver");
-        startReceiver(privateSocket, "private-receiver");
-    }
-
-    private void startReceiver(DatagramSocket socket, String threadName) {
-        Thread t = new Thread(() -> receive(socket), threadName);
-        t.setDaemon(true);
-        t.start();
-    }
     
-    private void broadcast(byte[] data) throws IOException {
-        InetSocketAddress address = new InetSocketAddress("255.255.255.255", port);
-        DatagramPacket packet = new DatagramPacket(data, data.length, address);
-        privateSocket.send(packet);
-    }
-
-    private void unicast(InetSocketAddress address, byte[] data) throws IOException {
-        DatagramPacket packet = new DatagramPacket(data, data.length, address);
-        privateSocket.send(packet);
-    }
-
     private void send(Message msg) throws IOException {
         byte[] data = mapper.writeValueAsBytes(msg);
-        broadcast(data);
+        transport.broadcast(data);
     }
 
     private void send(InetSocketAddress address, Message msg) throws IOException {
         byte[] data = mapper.writeValueAsBytes(msg);
-        unicast(address, data);
+        transport.unicast(address, data);
     }
 
     public void sendChat(String text) throws IOException {
@@ -94,34 +61,27 @@ public class Chat {
 
     public void quit() throws IOException {
         send(msg(MessageType.LEAVE));
-        sharedSocket.close();
-        privateSocket.close();
+        transport.close();
         System.exit(0);
     }
 
-    private void receive(DatagramSocket socket) {
-        byte[] buf = new byte[2048];
-        DatagramPacket in = new DatagramPacket(buf, buf.length);
-        while (!socket.isClosed()) {
-            in.setLength(buf.length);
-            
-            try {
-                socket.receive(in);
-            } catch (SocketException e) {
-                break;
-            } catch (IOException e) {
-                System.err.println("Receive failed: " + e.getMessage());
-                break;
-            }
-
-            InetSocketAddress sender = (InetSocketAddress) in.getSocketAddress();
-            try {
-                Message msg = mapper.readValue(in.getData(), in.getOffset(), in.getLength(), Message.class);
-                handleMsg(msg, sender);
-            } catch (IOException | RuntimeException e) {
-                System.err.println("Dropped datagram from " + sender + ": " + e.getMessage());
-            }
+    @Override
+    public void onDatagram(byte[] data, InetSocketAddress sender) {
+        try {
+            Message msg = mapper.readValue(data, Message.class);
+            validate(msg);
+            handleMsg(msg, sender);
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Dropped datagram from " + sender + ": " + e.getMessage());
         }
+    }
+
+    private void validate(Message msg) {
+        if (!msg.app().equals("lanchat")) throw new IllegalArgumentException("not a lanchat message");
+        if (msg.type() == null) throw new IllegalArgumentException("missing type");
+        if (msg.id() == null) throw new IllegalArgumentException("missing id");
+        // TODO: validate the name as well, I have not implemented shit for it
+        if (msg.text() != null && msg.text().length() > MESSAGE_LIMIT) throw new IllegalArgumentException("text too long");
     }
 
     private void handleMsg(Message msg, InetSocketAddress sender) throws IOException {
@@ -136,6 +96,7 @@ public class Chat {
     }
 
     private void handleChat(Message msg){
+        if (msg.text() == null) return;
         IO.println("[general] " + msg.author() + ": " + msg.text());
     }
 
