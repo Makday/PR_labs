@@ -1,8 +1,8 @@
 package com.utm.lanchat;
 
 import java.net.InetSocketAddress;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class UserTable {
@@ -24,5 +24,9 @@ public class UserTable {
 
     public void remove(String name) {
         table.remove(name);
+    }
+
+    public Set<String> names() {
+        return Set.copyOf(table.keySet());
     }
 }

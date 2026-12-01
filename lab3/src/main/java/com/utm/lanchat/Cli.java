@@ -10,13 +10,15 @@ public class Cli {
     private final Chat chat;
     private boolean running = true;
 
-    private final Map<String, Command> commands = Map.of(
-        "quit", args -> running = false,
-        "msg", this::msg
-    );
+    private final Map<String, Command> commands;
 
     public Cli(Chat chat) {
         this.chat = chat;
+        this.commands = Map.of(
+            "quit",  args -> running = false,
+            "msg",   this::msg,
+            "users", args -> chat.printUsers()
+        );
     }
 
     public void run() throws IOException {

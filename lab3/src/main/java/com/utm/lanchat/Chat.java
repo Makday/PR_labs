@@ -2,6 +2,7 @@ package com.utm.lanchat;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.util.Set;
 import java.util.UUID;
 
 public class Chat implements DatagramHandler{
@@ -19,8 +20,8 @@ public class Chat implements DatagramHandler{
     public Chat(String name, int port) throws IOException {
         this.name = name;
         this.userTable = new UserTable();
-        transport = new Transport(port, this);
         codec = new Codec();
+        transport = new Transport(port, this);
     }
 
     public void start() { transport.start(); }
@@ -50,14 +51,13 @@ public class Chat implements DatagramHandler{
         send(msg(MessageType.CHAT, text));
     }
 
-    public void sendPrivate(String name, String text) throws IOException {
+    public void sendPrivate(String to, String text) throws IOException {
         if (text.length() > MESSAGE_LIMIT) {
             throw new IllegalArgumentException("message too long (" + text.length() + " > " + MESSAGE_LIMIT + " characters)");
         }
-
-        InetSocketAddress to = userTable.get(name);
-        if (to == null) throw new IllegalArgumentException("user '" + name + "' is not online");
-        send(to, msg(MessageType.CHAT, text));
+        InetSocketAddress dest = userTable.get(to);
+        if (dest == null) throw new IllegalArgumentException("user '" + to + "' is not online");
+        send(dest, msg(MessageType.CHAT, text));
     }
 
     public void join() throws IOException, InterruptedException {
@@ -71,6 +71,11 @@ public class Chat implements DatagramHandler{
         send(msg(MessageType.LEAVE));
         transport.close();
         System.exit(0);
+    }
+
+    public void printUsers() {
+        Set<String> names = userTable.names();
+        IO.println(names.isEmpty() ? "* nobody else is online" : "* online: " + String.join(", ", names));
     }
 
     @Override
