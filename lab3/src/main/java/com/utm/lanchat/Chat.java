@@ -50,6 +50,16 @@ public class Chat implements DatagramHandler{
         send(msg(MessageType.CHAT, text));
     }
 
+    public void sendPrivate(String name, String text) throws IOException {
+        if (text.length() > MESSAGE_LIMIT) {
+            throw new IllegalArgumentException("message too long (" + text.length() + " > " + MESSAGE_LIMIT + " characters)");
+        }
+
+        InetSocketAddress to = userTable.get(name);
+        if (to == null) throw new IllegalArgumentException("user '" + name + "' is not online");
+        send(to, msg(MessageType.CHAT, text));
+    }
+
     public void join() throws IOException, InterruptedException {
         joining = true;
         send(msg(MessageType.JOIN));
