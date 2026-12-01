@@ -17,12 +17,12 @@ public class Chat {
     private final DatagramSocket sharedSocket;   // bound to the chat port, receives broadcasts
     private final DatagramSocket privateSocket;  // ephemeral port, sends everything, receives unicast
 
-    private String name;
+    private final String name;
     private final String id = UUID.randomUUID().toString();
     private final ObjectMapper mapper;
     private final int port;
 
-    private UserTable userTable;
+    private final UserTable userTable;
 
     public Chat(String name, int port) throws SocketException {
         this.name = name;
@@ -92,8 +92,15 @@ public class Chat {
         joining = false;
     }
 
+    public void quit() throws IOException {
+        send(msg(MessageType.LEAVE));
+        sharedSocket.close();
+        privateSocket.close();
+        System.exit(0);
+    }
+
     private void receive(DatagramSocket socket) {
-        byte[] buf = new byte[1024];
+        byte[] buf = new byte[2048];
         DatagramPacket in = new DatagramPacket(buf, buf.length);
         while (!socket.isClosed()) {
             in.setLength(buf.length);
@@ -123,6 +130,7 @@ public class Chat {
             case MessageType.JOIN -> handleJoin(msg, sender);
             case MessageType.WELCOME -> handleWelcome(msg, sender);
             case MessageType.NAME_TAKEN -> handleNameTaken(msg);
+            case MessageType.LEAVE -> handleLeave(msg);
             case null, default -> {}
         }
     }
@@ -155,5 +163,10 @@ public class Chat {
         if (!msg.author().equals(name)) return;        // it must be about MY name
         System.err.println("error: name '" + name + "' is already in use");
         System.exit(1);
+    }
+
+    private void handleLeave(Message msg) {
+        if (msg.id().equals(id)) return;
+        userTable.remove(msg.author());
     }
 }
