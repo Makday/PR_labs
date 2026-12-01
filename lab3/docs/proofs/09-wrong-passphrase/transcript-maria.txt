@@ -1,0 +1,8 @@
+lanchat starting as maria on port 45209
+* ion joined the chat
+* ana joined the chat
+[general] ana: general channel is not encrypted
+/users
+* online: ion, ana
+* ana left the chat
+/quit

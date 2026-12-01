@@ -1,0 +1,5 @@
+lanchat starting as maria on port 45202
+* ana joined the chat
+* ion joined the chat
+* ana left the chat
+/quit

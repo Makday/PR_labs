@@ -1,0 +1,6 @@
+lanchat starting as ion on port 45207
+* maria joined the chat
+* ana joined the chat
+* maria left the chat
+Maria stopped heartbeats
+[general] ion: Maria stopped heartbeats

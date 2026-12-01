@@ -1,0 +1,8 @@
+lanchat starting as ion on port 45209
+* maria joined the chat
+* ana joined the chat
+/msg ana budget is 42
+[general] ana: general channel is not encrypted
+* ana left the chat
+* maria left the chat
+/quit

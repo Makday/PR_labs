@@ -1,0 +1,4 @@
+lanchat starting as ana on port 45204
+* ion joined the chat
+[general] ion: short and valid
+/quit

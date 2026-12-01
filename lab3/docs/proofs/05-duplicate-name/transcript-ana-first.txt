@@ -1,0 +1,4 @@
+lanchat starting as ana on port 45205
+/users
+* nobody else is online
+/quit
