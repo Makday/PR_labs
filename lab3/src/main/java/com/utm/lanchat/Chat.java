@@ -14,6 +14,7 @@ public class Chat implements DatagramHandler{
     private final String id = UUID.randomUUID().toString();
     private final Transport transport;
     private final Codec codec;
+    private final ConsoleView consoleView;
 
     private final UserTable userTable;
 
@@ -22,6 +23,7 @@ public class Chat implements DatagramHandler{
         this.userTable = new UserTable();
         codec = new Codec();
         transport = new Transport(port, this);
+        consoleView = new ConsoleView();
     }
 
     public void start() { transport.start(); }
@@ -75,7 +77,7 @@ public class Chat implements DatagramHandler{
 
     public void printUsers() {
         Set<String> names = userTable.names();
-        IO.println(names.isEmpty() ? "* nobody else is online" : "* online: " + String.join(", ", names));
+        consoleView.onUsers(names);
     }
 
     @Override
@@ -93,7 +95,7 @@ public class Chat implements DatagramHandler{
             case MessageType.CHAT -> handleChat(msg);
             case MessageType.JOIN -> handleJoin(msg, sender);
             case MessageType.WELCOME -> handleWelcome(msg, sender);
-            case MessageType.PRIVATE -> handlePrivate(msg, sender);
+            case MessageType.PRIVATE -> handlePrivate(msg);
             case MessageType.NAME_TAKEN -> handleNameTaken(msg);
             case MessageType.LEAVE -> handleLeave(msg);
             case null, default -> {}
@@ -102,7 +104,7 @@ public class Chat implements DatagramHandler{
 
     private void handleChat(Message msg){
         if (msg.text() == null) return;
-        IO.println("[general] " + msg.author() + ": " + msg.text());
+        consoleView.onChat(msg.author(), msg.text());
     }
 
     // Someone else sent Join request to me
@@ -114,6 +116,7 @@ public class Chat implements DatagramHandler{
         } else {
             userTable.insert(msg.author(), sender);
             send(sender, msg(MessageType.WELCOME));
+            consoleView.onJoined(msg.author());
         }
     }
 
@@ -123,9 +126,10 @@ public class Chat implements DatagramHandler{
         userTable.insert(msg.author(), sender);
     }
 
-    private void handlePrivate(Message msg, InetSocketAddress sender) {
+    private void handlePrivate(Message msg) {
+        if (msg.text() == null) return;
         if (msg.id().equals(id)) return;
-        IO.println("[private] " + msg.author() + ": " + msg.text());
+        consoleView.onPrivate(msg.author(), msg.text());
     }
 
     private void handleNameTaken(Message msg) {
@@ -139,5 +143,6 @@ public class Chat implements DatagramHandler{
     private void handleLeave(Message msg) {
         if (msg.id().equals(id)) return;
         userTable.remove(msg.author());
+        consoleView.onLeft(msg.author());
     }
 }
