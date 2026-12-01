@@ -13,7 +13,7 @@ import com.utm.lanchat.net.DatagramHandler;
 import com.utm.lanchat.net.Transport;
 import com.utm.lanchat.protocol.JsonCodec;
 
-public class Logger implements Transport {
+public class LoggingTransport implements Transport {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
 
     private final Transport transport;
@@ -21,7 +21,7 @@ public class Logger implements Transport {
     private final PrintWriter out;
     private final JsonCodec codec = new JsonCodec();
 
-   public Logger(Transport transport, int port, Path file) throws IOException {
+   public LoggingTransport(Transport transport, int port, Path file) throws IOException {
         this.transport = transport;
         this.broadcastAddress = new InetSocketAddress("255.255.255.255", port);
         this.out = new PrintWriter(Files.newBufferedWriter(file,

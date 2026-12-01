@@ -40,7 +40,7 @@ public class Main {
 
             Crypto crypto = new Crypto(passphrase);
             Codec codec = new EncryptCodec(new JsonCodec(), crypto);
-            Transport transport = new Logger(
+            Transport transport = new LoggingTransport(
                 new UdpTransport(port),
                 port,
                 Path.of("lanchat-" + name + "-" + port + ".log"));
