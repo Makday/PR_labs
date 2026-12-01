@@ -24,7 +24,7 @@ public class Chat implements DatagramHandler{
     private final String id = UUID.randomUUID().toString();
     private final ChatListener listener;
     private final UserTable userTable = new UserTable();
-    private final Codec codec = new Codec();
+    private final Codec codec;
     private final Transport transport;
     private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "heartbeat");
@@ -33,10 +33,11 @@ public class Chat implements DatagramHandler{
     });
     private volatile boolean nameTaken = false;
 
-    public Chat(String name, int port, ChatListener listener, Transport transport) throws IOException {
+    public Chat(String name, int port, ChatListener listener, Transport transport, Codec codec) throws IOException {
         this.name = name;
         this.listener = listener;
         this.transport = transport;
+        this.codec = codec;
     }
 
     public void start() {

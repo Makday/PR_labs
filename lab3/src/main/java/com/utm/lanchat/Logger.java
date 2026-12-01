@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter;
 
 import com.utm.lanchat.net.DatagramHandler;
 import com.utm.lanchat.net.Transport;
-import com.utm.lanchat.protocol.Codec;
+import com.utm.lanchat.protocol.JsonCodec;
 
 public class Logger implements Transport {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
@@ -19,7 +19,7 @@ public class Logger implements Transport {
     private final Transport transport;
     private final InetSocketAddress broadcastAddress;
     private final PrintWriter out;
-    private final Codec codec = new Codec();
+    private final JsonCodec codec = new JsonCodec();
 
    public Logger(Transport transport, int port, Path file) throws IOException {
         this.transport = transport;
