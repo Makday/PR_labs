@@ -16,7 +16,10 @@ public class HttpBrokerMain {
         HttpServer server = HttpServer.create(socket, 0);
 
         Set<String> topics = loadTopics(Path.of("topics.txt"));
-        Broker broker = new Broker(topics);
+
+        Storage storage = new Storage(Path.of("data"));
+        Broker broker = new Broker(topics, storage);
+        
         broker.start();
 
         server.createContext("/topics", new PublishHandler(broker, topics));

@@ -19,14 +19,22 @@ public class Broker {
     private final BlockingQueue<Message> pending;
     private final Thread delivery;
 
-    public Broker(Set<String> topics) {
+    private final Map<String, List<Message>> history;
+    private final Storage storage;
+
+    public Broker(Set<String> topics, Storage storage) throws IOException {
         this.subscribers = new HashMap<>();
         this.ids = new HashMap<>();
         this.pending = new LinkedBlockingQueue<>();
 
+        this.storage = storage;
+        this.history = new HashMap<>();
+
         for (String topic : topics) {
             subscribers.put(topic, new CopyOnWriteArrayList<Subscriber>());
-            ids.put(topic, 1);
+            List<Message> saved = storage.load(topic);
+            history.put(topic, saved);
+            ids.put(topic, saved.isEmpty() ? 1 : saved.getLast().id() + 1);
         }
 
         this.delivery = Thread.ofPlatform()
@@ -46,8 +54,19 @@ public class Broker {
         return msg;
     }
 
-    public synchronized Message publish(PublishRequest request, String topic) {
+    public synchronized Message publish(PublishRequest request, String topic) throws IOException {
         Message msg = markMessage(request, topic);
+
+        List<Message> list = history.get(topic);
+        list.add(msg);
+        try {
+            storage.save(topic, list);
+        } catch (IOException e) {
+            list.removeLast();
+            ids.put(topic, msg.id());
+            throw e;
+        }
+
         pending.add(msg);
         return msg;
     }

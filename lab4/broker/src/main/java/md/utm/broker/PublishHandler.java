@@ -71,7 +71,16 @@ public class PublishHandler implements HttpHandler{
             return;
         }
 
-        Message msg = broker.publish(request, topic);
+        Message msg;
+        try {
+            msg = broker.publish(request, topic);
+        } catch (IOException e) {
+            Log.line(client(exchange), topic, null, "500 could not save: " + e.getMessage());
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+            return;
+        }
+        
         Log.line(client(exchange), topic, msg.id(), "202 published by " + msg.sender());
 
         byte[] reply = mapper.writeValueAsBytes(msg);
