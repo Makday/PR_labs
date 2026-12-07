@@ -107,6 +107,7 @@ public class Broker {
                     Log.line(s.client(), msg.topic(), msg.id(), "delivered");
                 } catch (IOException e) {
                     subs.remove(s);
+                    s.close();
                     Log.line(s.client(), msg.topic(), msg.id(), "subscriber gone, removed");
                 }
             }

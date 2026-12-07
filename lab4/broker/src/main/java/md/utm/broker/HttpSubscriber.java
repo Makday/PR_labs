@@ -25,4 +25,8 @@ public class HttpSubscriber implements Subscriber{
         out.write((mapper.writeValueAsString(m) + "\n").getBytes(StandardCharsets.UTF_8));
         out.flush();
     }
+
+    public void close() {
+        exchange.close();
+    }
 }
