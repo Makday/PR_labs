@@ -28,6 +28,11 @@ public class PublishHandler implements HttpHandler{
     public void handle(HttpExchange exchange) throws IOException {
         String[] parts = exchange.getRequestURI().getPath().split("/");
 
+        if (parts.length == 2) {
+            handleTopics(exchange);
+            return;
+        }
+
         if (parts.length != 4 || parts[2].isBlank() || !topics.contains(parts[2])) {
             String topic = parts.length > 2 && !parts[2].isBlank() ? parts[2] : null;
             Log.line(client(exchange), topic, null, "404 " + exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
@@ -95,6 +100,20 @@ public class PublishHandler implements HttpHandler{
         exchange.sendResponseHeaders(200, 0);
         broker.subscribe(new HttpSubscriber(exchange, mapper), topic);
         Log.line(client(exchange), topic, null, "200 subscribed");
+    }
+
+    private void handleTopics(HttpExchange exchange) throws IOException {
+        if (!exchange.getRequestMethod().equals("GET")) {
+            methodNotAllowed(exchange, null, "GET");
+            return;
+        }
+
+        byte[] reply = mapper.writeValueAsBytes(broker.sizes());
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, reply.length);
+        exchange.getResponseBody().write(reply);
+        exchange.close();
+        Log.line(client(exchange), null, null, "200 list topics");
     }
 
     private void methodNotAllowed(HttpExchange exchange, String topic, String allowed) throws IOException {

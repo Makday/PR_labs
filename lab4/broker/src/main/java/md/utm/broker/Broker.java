@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -69,6 +70,12 @@ public class Broker {
 
         pending.add(msg);
         return msg;
+    }
+
+    public synchronized Map<String, Integer> sizes() {
+        Map<String, Integer> result = new TreeMap<>();
+        history.forEach((topic, list) -> result.put(topic, list.size()));
+        return result;
     }
 
     public void subscribe(Subscriber sub, String topic) {
