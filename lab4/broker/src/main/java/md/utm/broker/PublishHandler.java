@@ -1,13 +1,15 @@
 package md.utm.broker;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 import java.util.Set;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
+import md.utm.core.Message;
 import md.utm.core.PublishRequest;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 public class PublishHandler implements HttpHandler{
@@ -24,38 +26,55 @@ public class PublishHandler implements HttpHandler{
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
-        if (!exchange.getRequestMethod().equals("POST")) {
-            exchange.getResponseHeaders().set("Allow", "POST");
-            exchange.sendResponseHeaders(405, -1);
-            exchange.close();
-            return;
-        }
-
         String[] parts = exchange.getRequestURI().getPath().split("/");
 
-        if (parts.length != 4 || !parts[3].equals("messages") || parts[2].isBlank()) {
+        if (parts.length != 4 || parts[2].isBlank() || !topics.contains(parts[2])) {
             exchange.sendResponseHeaders(404, -1);
             exchange.close();
             return;
         }
 
         String topic = parts[2];
-        IO.println(topic);
+        String method = exchange.getRequestMethod();
 
-        if (!topics.contains(topic)) {
-            exchange.sendResponseHeaders(404, -1);
-            exchange.close();
-            return;
+        // IO.println(topic); Let as debug artifact for now
+
+        switch (parts[3]) {
+            case "messages" -> {
+                if (method.equals("POST")) handlePublisher(exchange, topic);
+                else methodNotAllowed(exchange, "POST");
+            }
+            case "stream" -> {
+                if (method.equals("GET")) handleSubscriber(exchange, topic);
+                else methodNotAllowed(exchange, "GET");
+            }
+            default -> {
+                exchange.sendResponseHeaders(404, -1);
+                exchange.close();
+            }
         }
-        
+    }
+
+    private void handlePublisher(HttpExchange exchange, String topic) throws JacksonException, IOException {
         PublishRequest request = mapper.readValue(exchange.getRequestBody().readAllBytes(), PublishRequest.class);
-        broker.publish(request, topic);
+        Message msg = broker.publish(request, topic);
 
-        IO.println(request);
+        byte[] reply = ByteBuffer.allocate(4).putInt(msg.id()).array();
 
-        byte[] reply = "ok".getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(202, reply.length);
         exchange.getResponseBody().write(reply);
+        exchange.close();
+    }
+
+    private void handleSubscriber(HttpExchange exchange, String topic) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson");
+        exchange.sendResponseHeaders(200, 0);
+        broker.subscribe(new HttpSubscriber(exchange, mapper), topic);
+    }
+
+    private void methodNotAllowed(HttpExchange exchange, String allowed) throws IOException {
+        exchange.getResponseHeaders().set("Allow", allowed);
+        exchange.sendResponseHeaders(405, -1);
         exchange.close();
     }
 }
