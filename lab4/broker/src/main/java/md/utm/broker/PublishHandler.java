@@ -105,11 +105,6 @@ public class PublishHandler implements HttpHandler{
     }
 
     private void handleTopics(HttpExchange exchange) throws IOException {
-        if (!exchange.getRequestMethod().equals("GET")) {
-            methodNotAllowed(exchange, null, "GET");
-            return;
-        }
-
         byte[] reply = mapper.writeValueAsBytes(broker.sizes());
         exchange.getResponseHeaders().set("Content-Type", "application/json");
         exchange.sendResponseHeaders(200, reply.length);
