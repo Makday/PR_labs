@@ -10,4 +10,25 @@
 
   <artifactId>publisher</artifactId>
   <name>publisher</name>
+
+  <properties>
+    <http.main>md.utm.publisher.HttpPublisherMain</http.main>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>md.utm.broker</groupId>
+      <artifactId>core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
 </project>

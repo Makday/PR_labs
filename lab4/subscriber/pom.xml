@@ -10,4 +10,17 @@
 
   <artifactId>subscriber</artifactId>
   <name>subscriber</name>
+
+  <properties>
+    <http.main>md.utm.subscriber.HttpSubscriberMain</http.main>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
 </project>

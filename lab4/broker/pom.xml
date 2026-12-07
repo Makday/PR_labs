@@ -10,4 +10,25 @@
 
   <artifactId>broker</artifactId>
   <name>broker</name>
+
+  <properties>
+    <http.main>md.utm.broker.Main</http.main>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>md.utm.broker</groupId>
+      <artifactId>core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-shade-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
 </project>
