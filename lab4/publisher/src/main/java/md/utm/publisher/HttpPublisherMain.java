@@ -23,8 +23,12 @@ public class HttpPublisherMain {
         String response;
         while ((line = IO.readln()) != null) {
             body = mapper.writeValueAsString(new PublishRequest(name, line));
-            response = publisher.publish(body);
-            IO.println(response);
+            try {
+                response = publisher.publish(body);
+                IO.println(response);
+            } catch (IOException e) {
+                IO.println("not sent, broker unreachable: " + e);
+            }
         }
     }
 }
