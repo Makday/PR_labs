@@ -1,0 +1,83 @@
+package md.utm.broker;
+
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.LinkedBlockingQueue;
+
+import md.utm.core.Message;
+import md.utm.core.PublishRequest;
+
+public class Broker {
+    private final Map<String, List<Subscriber>> subscribers;
+    private final Map<String, Integer> ids;
+    private final BlockingQueue<Message> pending;
+    private final Thread delivery;
+
+    public Broker(Set<String> topics) {
+        this.subscribers = new HashMap<>();
+        this.ids = new HashMap<>();
+        this.pending = new LinkedBlockingQueue<>();
+
+        for (String topic : topics) {
+            subscribers.put(topic, new CopyOnWriteArrayList<Subscriber>());
+            ids.put(topic, 1);
+        }
+
+        this.delivery = Thread.ofPlatform()
+            .name("delivery")
+            .daemon()
+            .unstarted(this::deliveryLoop);
+    }
+
+    public void start() { delivery.start(); }
+
+     public void stop()  { delivery.interrupt(); }
+    
+    private Message markMessage(PublishRequest request, String topic) {
+        int id = ids.get(topic);
+        Message msg = new Message(id, topic, LocalDateTime.now(),request.sender(), request.body());
+        ids.put(topic, id + 1);
+        return msg;
+    }
+
+    public synchronized Message publish(PublishRequest request, String topic) {
+        Message msg = markMessage(request, topic);
+        pending.add(msg);
+        return msg;
+    }
+
+    public void subscribe(Subscriber sub, String topic) {
+        subscribers.get(topic).add(sub);
+    }
+
+    public void unsubscribe(Subscriber sub, String topic) {
+        subscribers.get(topic).remove(sub);
+    }
+
+    private void deliveryLoop() {
+        while (true) {
+            Message msg;
+            try {
+                msg = pending.take();
+            } catch (InterruptedException e) {
+                return;
+            }
+             
+            List<Subscriber> subs = subscribers.get(msg.topic());
+
+            for (Subscriber s : subs) {
+                try {
+                    s.deliver(msg);
+                } catch (IOException e) {
+                    subs.remove(s);
+                }
+            }
+        }
+    }
+}
