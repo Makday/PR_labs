@@ -1,0 +1,30 @@
+package md.utm.publisher;
+
+import java.io.IOException;
+import md.utm.core.PublishRequest;
+import tools.jackson.databind.ObjectMapper;
+
+public class HttpPublisherMain {
+    public static void main(String[] args) throws IOException, InterruptedException {
+        if (args.length < 3) {
+            System.err.println("Usage: java publisher <broker_address> <topic> <user_name>");
+            System.exit(1);
+        }
+
+        String socket = args[0];
+        String topic = args[1];
+        String name = args[2];
+
+        ObjectMapper mapper = new ObjectMapper();
+        Publisher publisher = new HttpPublisher(socket, topic, name);
+
+        String line;
+        String body;
+        String response;
+        while ((line = IO.readln()) != null) {
+            body = mapper.writeValueAsString(new PublishRequest(name, line));
+            response = publisher.publish(body);
+            IO.println(response);
+        }
+    }
+}
