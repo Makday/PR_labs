@@ -2,7 +2,11 @@ package md.utm.broker;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
@@ -17,6 +21,19 @@ public class PublishHandler implements HttpHandler{
     private final Set<String> topics;
     private final ObjectMapper mapper;
 
+    private record Route (String method, Pattern path, Action action) {}
+
+    @FunctionalInterface 
+    private interface Action {
+        void run(HttpExchange exchange, String topic) throws IOException;
+    }
+
+    private final List<Route> routes = List.of(
+        new Route("GET",  Pattern.compile("^/topics/?$"),                 (ex, t) -> handleTopics(ex)),
+        new Route("POST", Pattern.compile("^/topics/([^/]+)/messages/?$"), this::handlePublisher),
+        new Route("GET",  Pattern.compile("^/topics/([^/]+)/stream/?$"),   this::handleSubscriber)
+    );
+
     public PublishHandler(Broker broker, Set<String> topics) {
         this.broker = broker;
         this.topics = topics;
@@ -26,41 +43,26 @@ public class PublishHandler implements HttpHandler{
 
     @Override
     public void handle(HttpExchange exchange) throws IOException {
-        String[] parts = exchange.getRequestURI().getPath().split("/");
-
-        if (parts.length == 2) {
-            handleTopics(exchange);
-            return;
-        }
-
-        if (parts.length != 4 || parts[2].isBlank() || !topics.contains(parts[2])) {
-            String topic = parts.length > 2 && !parts[2].isBlank() ? parts[2] : null;
-            Log.line(client(exchange), topic, null, "404 " + exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
-            exchange.sendResponseHeaders(404, -1);
-            exchange.close();
-            return;
-        }
-
-        String topic = parts[2];
+        String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod();
+        List<String> allowed = new ArrayList<>();
 
-        // IO.println(topic); Let as debug artifact for now
+        for (Route r : routes) {
+            Matcher m = r.path().matcher(path);
+            if (!m.matches()) continue;
+            if (!r.method().equals(method)) {
+                allowed.add(r.method());
+                continue;
+            }
 
-        switch (parts[3]) {
-            case "messages" -> {
-                if (method.equals("POST")) handlePublisher(exchange, topic);
-                else methodNotAllowed(exchange, topic, "POST");
-            }
-            case "stream" -> {
-                if (method.equals("GET")) handleSubscriber(exchange, topic);
-                else methodNotAllowed(exchange, topic, "GET");
-            }
-            default -> {
-                Log.line(client(exchange), topic, null, "404 " + method + " " + exchange.getRequestURI().getPath());
-                exchange.sendResponseHeaders(404, -1);
-                exchange.close();
-            }
+            String topic = m.groupCount() > 0 ? m.group(1) : null;
+            if (topic != null && !topics.contains(topic)) { notFound(exchange, topic); return; }
+            r.action().run(exchange, topic);
+            return;
         }
+
+        if (!allowed.isEmpty()) methodNotAllowed(exchange, null, String.join(", ", allowed));
+        else notFound(exchange, null);
     }
 
     private void handlePublisher(HttpExchange exchange, String topic) throws JacksonException, IOException {
@@ -135,5 +137,12 @@ public class PublishHandler implements HttpHandler{
     static String client(HttpExchange exchange) {
         var addr = exchange.getRemoteAddress();
         return addr.getAddress().getHostAddress() + ":" + addr.getPort();
+    }
+
+    private void notFound(HttpExchange exchange, String topic) throws IOException {
+        Log.line(client(exchange), topic, null,
+            "404 " + exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+        exchange.sendResponseHeaders(404, -1);
+        exchange.close();
     }
 }
