@@ -71,11 +71,17 @@ public class Broker {
              
             List<Subscriber> subs = subscribers.get(msg.topic());
 
+            if (subs.isEmpty()) {
+                Log.line("-", msg.topic(), msg.id(), "no subscribers");
+            }
+
             for (Subscriber s : subs) {
                 try {
                     s.deliver(msg);
+                    Log.line(s.client(), msg.topic(), msg.id(), "delivered");
                 } catch (IOException e) {
                     subs.remove(s);
+                    Log.line(s.client(), msg.topic(), msg.id(), "subscriber gone, removed");
                 }
             }
         }

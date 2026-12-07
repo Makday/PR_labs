@@ -29,6 +29,8 @@ public class PublishHandler implements HttpHandler{
         String[] parts = exchange.getRequestURI().getPath().split("/");
 
         if (parts.length != 4 || parts[2].isBlank() || !topics.contains(parts[2])) {
+            String topic = parts.length > 2 && !parts[2].isBlank() ? parts[2] : null;
+            Log.line(client(exchange), topic, null, "404 " + exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
             exchange.sendResponseHeaders(404, -1);
             exchange.close();
             return;
@@ -42,13 +44,14 @@ public class PublishHandler implements HttpHandler{
         switch (parts[3]) {
             case "messages" -> {
                 if (method.equals("POST")) handlePublisher(exchange, topic);
-                else methodNotAllowed(exchange, "POST");
+                else methodNotAllowed(exchange, topic, "POST");
             }
             case "stream" -> {
                 if (method.equals("GET")) handleSubscriber(exchange, topic);
-                else methodNotAllowed(exchange, "GET");
+                else methodNotAllowed(exchange, topic, "GET");
             }
             default -> {
+                Log.line(client(exchange), topic, null, "404 " + method + " " + exchange.getRequestURI().getPath());
                 exchange.sendResponseHeaders(404, -1);
                 exchange.close();
             }
@@ -60,15 +63,16 @@ public class PublishHandler implements HttpHandler{
         try {
             request = mapper.readValue(exchange.getRequestBody().readAllBytes(), PublishRequest.class);
         } catch (JacksonException e) {
-            badRequest(exchange, "invalid JSON");
+            badRequest(exchange, topic, "invalid JSON");
             return;
         }
         if (request.sender() == null || request.sender().isBlank() || request.body() == null) {
-            badRequest(exchange, "sender and body are required");
+            badRequest(exchange, topic, "sender and body are required");
             return;
         }
 
         Message msg = broker.publish(request, topic);
+        Log.line(client(exchange), topic, msg.id(), "202 published by " + msg.sender());
 
         byte[] reply = mapper.writeValueAsBytes(msg);
         exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -81,19 +85,27 @@ public class PublishHandler implements HttpHandler{
         exchange.getResponseHeaders().set("Content-Type", "application/x-ndjson");
         exchange.sendResponseHeaders(200, 0);
         broker.subscribe(new HttpSubscriber(exchange, mapper), topic);
+        Log.line(client(exchange), topic, null, "200 subscribed");
     }
 
-    private void methodNotAllowed(HttpExchange exchange, String allowed) throws IOException {
+    private void methodNotAllowed(HttpExchange exchange, String topic, String allowed) throws IOException {
+        Log.line(client(exchange), topic, null, "405 " + exchange.getRequestMethod() + " not allowed");
         exchange.getResponseHeaders().set("Allow", allowed);
         exchange.sendResponseHeaders(405, -1);
         exchange.close();
     }
 
-    private void badRequest(HttpExchange exchange, String reason) throws IOException {
+    private void badRequest(HttpExchange exchange, String topic, String reason) throws IOException {
+        Log.line(client(exchange), topic, null, "400 " + reason);
         byte[] reply = reason.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
         exchange.sendResponseHeaders(400, reply.length);
         exchange.getResponseBody().write(reply);
         exchange.close();
+    }
+
+    static String client(HttpExchange exchange) {
+        var addr = exchange.getRemoteAddress();
+        return addr.getAddress().getHostAddress() + ":" + addr.getPort();
     }
 }

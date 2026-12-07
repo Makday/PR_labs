@@ -18,7 +18,7 @@ public class HttpSubscriber implements Subscriber{
         this.mapper = mapper;
     }
 
-    public String client() { return exchange.getRemoteAddress().toString(); }
+    public String client() { return PublishHandler.client(exchange); }
 
     public void deliver(Message m) throws IOException {
         OutputStream out = exchange.getResponseBody();
