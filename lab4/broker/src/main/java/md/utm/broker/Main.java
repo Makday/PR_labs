@@ -2,22 +2,34 @@ package md.utm.broker;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 import com.sun.net.httpserver.HttpServer;
 
 public class Main {
     public static void main() throws IOException {
-        IO.println("Server started");
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        InetSocketAddress socket = new InetSocketAddress(8080);
+        HttpServer server = HttpServer.create(socket, 0);
 
-        Set<String> topics = Set.of("grades", "orders", "news");
+        Set<String> topics = loadTopics(Path.of("topics.txt"));
         Broker broker = new Broker(topics);
         broker.start();
 
         server.createContext("/topics", new PublishHandler(broker, topics));
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
+
+        IO.println("Server started on: " + socket.toString());
+    }
+
+    private static Set<String> loadTopics(Path file) throws IOException {
+        return Files.readAllLines(file).stream()
+            .map(String::strip)
+            .filter(line -> !line.isEmpty() && !line.startsWith("#"))
+            .collect(Collectors.toUnmodifiableSet());
     }
 }
