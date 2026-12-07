@@ -22,7 +22,7 @@ public class HttpBrokerMain {
         
         broker.start();
 
-        server.createContext("/topics", new PublishHandler(broker, topics));
+        server.createContext("/topics", new RouteHandler(broker, topics));
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
 

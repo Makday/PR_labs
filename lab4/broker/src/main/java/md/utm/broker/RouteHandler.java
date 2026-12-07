@@ -16,7 +16,7 @@ import md.utm.core.PublishRequest;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-public class PublishHandler implements HttpHandler{
+public class RouteHandler implements HttpHandler{
     private final Broker broker;
     private final Set<String> topics;
     private final ObjectMapper mapper;
@@ -34,7 +34,7 @@ public class PublishHandler implements HttpHandler{
         new Route("GET",  Pattern.compile("^/topics/([^/]+)/stream/?$"),   this::handleSubscriber)
     );
 
-    public PublishHandler(Broker broker, Set<String> topics) {
+    public RouteHandler(Broker broker, Set<String> topics) {
         this.broker = broker;
         this.topics = topics;
 
