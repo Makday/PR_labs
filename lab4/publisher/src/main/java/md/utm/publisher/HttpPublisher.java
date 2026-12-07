@@ -14,7 +14,7 @@ public class HttpPublisher extends Publisher{
     public HttpPublisher(String socket, String topic, String name) {
         super(socket, topic, name);
 
-        this.client = HttpClient.newBuilder().build();
+        this.client = HttpClient.newHttpClient();
     }
 
     public String publish(String body) throws IOException, InterruptedException {
