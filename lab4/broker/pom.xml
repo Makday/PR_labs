@@ -12,7 +12,7 @@
   <name>broker</name>
 
   <properties>
-    <http.main>md.utm.broker.Main</http.main>
+    <http.main>md.utm.broker.HttpBrokerMain</http.main>
   </properties>
 
   <dependencies>

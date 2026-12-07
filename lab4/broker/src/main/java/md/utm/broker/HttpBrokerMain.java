@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 
 import com.sun.net.httpserver.HttpServer;
 
-public class Main {
+public class HttpBrokerMain {
     public static void main() throws IOException {
         InetSocketAddress socket = new InetSocketAddress(8080);
         HttpServer server = HttpServer.create(socket, 0);
