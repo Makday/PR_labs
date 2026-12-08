@@ -72,7 +72,8 @@ public class RouteHandler implements HttpHandler{
     }
 
     private void handlePublisher(HttpExchange exchange, String topic) throws JacksonException, IOException {
-        Grant grant = tokens.find(bearerToken(exchange));
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        Grant grant = tokens.find(Tokens.bearer(header));
         if (grant == null) {
             exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
             reject(exchange, topic, 401, "missing or unknown token");
@@ -153,13 +154,6 @@ public class RouteHandler implements HttpHandler{
         exchange.sendResponseHeaders(status, reply.length);
         exchange.getResponseBody().write(reply);
         exchange.close();
-    }
-
-    // "Authorization: Bearer abc" → "abc"; anything else → null
-    private static String bearerToken(HttpExchange exchange) {
-        String header = exchange.getRequestHeaders().getFirst("Authorization");
-        if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) return null;
-        return header.substring(7).strip();
     }
 
     static String client(HttpExchange exchange) {
