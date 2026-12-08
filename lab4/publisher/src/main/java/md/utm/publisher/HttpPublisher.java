@@ -11,19 +11,24 @@ import java.time.Duration;
 public class HttpPublisher extends Publisher{
     private HttpClient client;
 
-    public HttpPublisher(String socket, String topic, String name) {
-        super(socket, topic, name);
+    public HttpPublisher(String socket, String topic, String name, String token) {
+        super(socket, topic, name, token);
 
         this.client = HttpClient.newHttpClient();
     }
 
     public String publish(String body) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
             .uri(URI.create("http://" + socket + "/topics/" + topic + "/messages"))
             .timeout(Duration.ofMinutes(1))
             .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body))
-            .build();
+            .POST(HttpRequest.BodyPublishers.ofString(body));
+
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+
+        HttpRequest request = builder.build();
 
         HttpResponse<String> response = client.send(request, BodyHandlers.ofString());
 

@@ -14,9 +14,13 @@ public class HttpPublisherMain {
         String socket = args[0];
         String topic = args[1];
         String name = args[2];
+        String token = System.getenv("BROKER_TOKEN");
+        if (token == null) {
+            System.err.println("warning: BROKER_TOKEN not set, the broker will reject publishes (401)");
+        }
 
         ObjectMapper mapper = new ObjectMapper();
-        Publisher publisher = new HttpPublisher(socket, topic, name);
+        Publisher publisher = new HttpPublisher(socket, topic, name, token);
 
         String line;
         String body;
