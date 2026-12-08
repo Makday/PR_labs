@@ -12,6 +12,8 @@ import md.utm.core.grpc.PublishReply;
 import md.utm.core.grpc.PublishRequest;
 import md.utm.core.grpc.SubscribeRequest;
 import md.utm.broker.Subscriber;
+import md.utm.broker.auth.Grant;
+import md.utm.broker.auth.Tokens;
 
 import java.io.IOException;
 
@@ -19,9 +21,11 @@ import io.grpc.Status;
 
 public class BrokerService extends BrokerGrpc.BrokerImplBase {
     private final Broker broker;
+    private final Tokens tokens;
 
-    public BrokerService(Broker broker) {
+    public BrokerService(Broker broker, Tokens tokens) {
         this.broker = broker;
+        this.tokens = tokens;
     }
 
     @Override
@@ -41,8 +45,24 @@ public class BrokerService extends BrokerGrpc.BrokerImplBase {
             return;
         }
 
+        Grant grant = tokens.find(Tokens.bearer(TokenInterceptor.AUTH.get()));
+        if (grant == null) {
+            reject(out, topic, Status.UNAUTHENTICATED, "missing or unknown token");
+            return;
+        }
+        if (!grant.allows(topic)) {
+            reject(out, topic, Status.PERMISSION_DENIED, grant.publisher() + " may not publish to " + topic);
+            return;
+        }
+
         if (request.getSender().isBlank() || request.getBody().isBlank()) {
             reject(out, topic, Status.INVALID_ARGUMENT, "sender and body are required");
+            return;
+        }
+
+        if (!request.getSender().equals(grant.publisher())) {
+            reject(out, topic, Status.PERMISSION_DENIED,
+                "token belongs to " + grant.publisher() + ", not " + request.getSender());
             return;
         }
 
@@ -53,7 +73,7 @@ public class BrokerService extends BrokerGrpc.BrokerImplBase {
             reject(out, topic, Status.INTERNAL, "could not save: " + e.getMessage());
             return;
         }
-        Log.line("-", topic, msg.id(), "OK published by " + msg.sender());
+        Log.line(TokenInterceptor.CLIENT.get(), topic, msg.id(), "OK published by " + msg.sender());
 
         out.onNext(PublishReply.newBuilder().setId(msg.id()).build());
         out.onCompleted();
@@ -69,7 +89,7 @@ public class BrokerService extends BrokerGrpc.BrokerImplBase {
         }
         
         ServerCallStreamObserver<md.utm.core.grpc.Message> stream = (ServerCallStreamObserver<md.utm.core.grpc.Message>) out;
-        Subscriber sub = new GrpcSubscriber(stream, "-");
+        Subscriber sub = new GrpcSubscriber(stream, TokenInterceptor.CLIENT.get());
 
         stream.setOnCancelHandler(() -> {
             broker.unsubscribe(sub, topic);
@@ -81,7 +101,7 @@ public class BrokerService extends BrokerGrpc.BrokerImplBase {
     }
 
     private static void reject(StreamObserver<?> out, String topic, Status status, String reason) {
-        Log.line("-", topic, null, status.getCode() + " " + reason);
+        Log.line(TokenInterceptor.CLIENT.get(), topic, null, status.getCode() + " " + reason);
         out.onError(status.withDescription(reason).asRuntimeException());
     }
 }

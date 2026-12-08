@@ -2,9 +2,7 @@ package md.utm.publisher.grpc;
 
 import java.io.IOException;
 
-import md.utm.core.PublishRequest;
 import md.utm.publisher.Publisher;
-import tools.jackson.databind.ObjectMapper;
 
 public class GrpcPublisherMain {
     public static void main(String[] args) throws IOException, InterruptedException {
@@ -18,23 +16,21 @@ public class GrpcPublisherMain {
         String name = args[2];
         String token = System.getenv("BROKER_TOKEN");
         if (token == null) {
-            System.err.println("warning: BROKER_TOKEN not set, the broker will reject publishes (401)");
+            System.err.println("warning: BROKER_TOKEN not set, the broker will reject publishes (UNAUTHENTICATED)");
         }
 
-        ObjectMapper mapper = new ObjectMapper();
         Publisher publisher = new GrpcPublisher(socket, topic, name, token);
 
         String line;
-        String body;
         String response;
         while ((line = IO.readln()) != null) {
-            body = mapper.writeValueAsString(new PublishRequest(name, line));
+            // gRPC: the plain line is the body; GrpcPublisher builds the protobuf message
             try {
-                response = publisher.publish(body);
+                response = publisher.publish(line);
                 IO.println(response);
             } catch (IOException e) {
                 IO.println("not sent, broker unreachable: " + e);
             }
         }
-    }   
+    }
 }

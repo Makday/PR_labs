@@ -24,6 +24,7 @@ public class Tokens {
         return token == null ? null : grants.get(token);
     }
 
+    // "Bearer abc" → "abc"; anything else (null, "Basic …") → null
     public static String bearer(String header) {
         if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) return null;
         return header.substring(7).strip();
