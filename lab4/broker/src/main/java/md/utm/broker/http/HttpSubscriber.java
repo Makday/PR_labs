@@ -1,4 +1,4 @@
-package md.utm.broker;
+package md.utm.broker.http;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 
 import com.sun.net.httpserver.HttpExchange;
 
+import md.utm.broker.Subscriber;
 import md.utm.core.Message;
 import tools.jackson.databind.ObjectMapper;
 
