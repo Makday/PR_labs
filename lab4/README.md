@@ -50,8 +50,8 @@ java -jar broker/target/broker-http.jar
 # Subscriber: <broker address> <topic>
 java -jar subscriber/target/subscriber-http.jar 127.0.0.1:8080 grades
 
-# Publisher: <broker address> <topic> <user name>, token in BROKER_TOKEN
-BROKER_TOKEN=t-teacher-7f3a java -jar publisher/target/publisher-http.jar 127.0.0.1:8080 grades teacher
+# Publisher: <broker address> <topic> <user name> <token>
+java -jar publisher/target/publisher-http.jar 127.0.0.1:8080 grades teacher t-teacher-7f3a
 ```
 
 Every line typed in the publisher is one message; Ctrl+D ends it. The subscriber shows:
@@ -69,18 +69,8 @@ java -cp broker/target/broker-http.jar md.utm.broker.grpc.GrpcBrokerMain
 # Subscriber: <broker address> <topic>
 java -cp subscriber/target/subscriber-http.jar md.utm.subscriber.GrpcSubscriberMain 127.0.0.1:50051 grades
 
-# Publisher: <broker address> <topic> <user name>, token in BROKER_TOKEN
-BROKER_TOKEN=t-teacher-7f3a java -cp publisher/target/publisher-http.jar md.utm.publisher.grpc.GrpcPublisherMain 127.0.0.1:50051 grades teacher
-```
-
-## Setting the token
-
-`BROKER_TOKEN=… java …` sets it for that one command (bash, zsh, fish). To set it for the whole terminal instead:
-
-```sh
-export BROKER_TOKEN=t-teacher-7f3a        # bash, zsh
-set -x BROKER_TOKEN t-teacher-7f3a        # fish
-$env:BROKER_TOKEN = "t-teacher-7f3a"      # Windows PowerShell
+# Publisher: <broker address> <topic> <user name> <token>
+java -cp publisher/target/publisher-http.jar md.utm.publisher.grpc.GrpcPublisherMain 127.0.0.1:50051 grades teacher t-teacher-7f3a
 ```
 
 The tokens of `tokens.json`:
