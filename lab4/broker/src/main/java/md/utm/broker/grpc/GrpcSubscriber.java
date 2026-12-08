@@ -41,7 +41,7 @@ public class GrpcSubscriber implements Subscriber{
 
     @Override
     public void close() {
-        out.onCompleted();
+        try { out.onCompleted(); } catch (RuntimeException ignored) { }
     }
 
     static md.utm.core.grpc.Message toProto(Message m) {
