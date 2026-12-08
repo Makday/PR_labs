@@ -46,7 +46,7 @@ public class Broker {
 
     public void start() { delivery.start(); }
 
-     public void stop()  { delivery.interrupt(); }
+    public void stop()  { delivery.interrupt(); }
     
     private Message markMessage(PublishRequest request, String topic) {
         int id = ids.get(topic);
@@ -112,5 +112,9 @@ public class Broker {
                 }
             }
         }
+    }
+
+    public boolean hasTopic(String topic) {
+        return subscribers.containsKey(topic);
     }
 }
