@@ -23,4 +23,9 @@ public class Tokens {
     public Grant find(String token) {
         return token == null ? null : grants.get(token);
     }
+
+    public static String bearer(String header) {
+        if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) return null;
+        return header.substring(7).strip();
+    }
 }
