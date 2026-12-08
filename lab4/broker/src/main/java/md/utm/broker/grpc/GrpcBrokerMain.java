@@ -30,7 +30,7 @@ public class GrpcBrokerMain {
             .build()
             .start();
         
-        IO.println("gRPC broker listening on :" + server.getPort());
+        IO.println("gRPC broker listening on: " + server.getPort());
         server.awaitTermination();
     }
 

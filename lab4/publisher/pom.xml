@@ -12,7 +12,7 @@
   <name>publisher</name>
 
   <properties>
-    <http.main>md.utm.publisher.HttpPublisherMain</http.main>
+    <http.main>md.utm.publisher.http.HttpPublisherMain</http.main>
   </properties>
 
   <dependencies>
