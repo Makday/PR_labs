@@ -10,4 +10,85 @@
 
   <artifactId>core</artifactId>
   <name>core</name>
+
+  <properties>
+    <grpc.version>1.86.0</grpc.version>
+    <!-- must match the protobuf runtime that grpc-protobuf brings in -->
+    <protobuf.version>3.25.9</protobuf.version>
+  </properties>
+
+  <dependencies>
+    <!-- the network layer (HTTP/2), with its own copy of Netty inside -->
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-netty-shaded</artifactId>
+      <version>${grpc.version}</version>
+    </dependency>
+    <!-- glue between gRPC and protobuf messages; also brings protobuf-java -->
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-protobuf</artifactId>
+      <version>${grpc.version}</version>
+    </dependency>
+    <!-- stubs, StreamObserver -->
+    <dependency>
+      <groupId>io.grpc</groupId>
+      <artifactId>grpc-stub</artifactId>
+      <version>${grpc.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- runs protoc on src/main/proto/*.proto before compiling -->
+      <plugin>
+        <groupId>io.github.ascopes</groupId>
+        <artifactId>protobuf-maven-plugin</artifactId>
+        <version>5.1.13</version>
+        <configuration>
+          <!-- protoc itself: generates the message classes -->
+          <protoc>${protobuf.version}</protoc>
+          <!-- the gRPC add-on: generates BrokerGrpc (server base class + stubs) -->
+          <plugins>
+            <plugin kind="binary-maven">
+              <groupId>io.grpc</groupId>
+              <artifactId>protoc-gen-grpc-java</artifactId>
+              <version>${grpc.version}</version>
+            </plugin>
+          </plugins>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!--
+        Declares the generated code as a source folder explicitly.
+        Maven already knows it; this is for the IDE (VS Code / Eclipse),
+        which does not run the protobuf plugin and would not find md.utm.core.grpc.
+      -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.9.0</version>
+        <executions>
+          <execution>
+            <id>add-generated-protobuf</id>
+            <phase>generate-sources</phase>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>${project.build.directory}/generated-sources/protobuf</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
