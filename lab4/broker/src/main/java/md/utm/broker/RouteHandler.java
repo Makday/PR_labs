@@ -19,6 +19,7 @@ import tools.jackson.databind.ObjectMapper;
 public class RouteHandler implements HttpHandler{
     private final Broker broker;
     private final Set<String> topics;
+    private final Tokens tokens;
     private final ObjectMapper mapper;
 
     private record Route (String method, Pattern path, Action action) {}
@@ -34,9 +35,10 @@ public class RouteHandler implements HttpHandler{
         new Route("GET",  Pattern.compile("^/topics/([^/]+)/stream/?$"),   this::handleSubscriber)
     );
 
-    public RouteHandler(Broker broker, Set<String> topics) {
+    public RouteHandler(Broker broker, Set<String> topics, Tokens tokens) {
         this.broker = broker;
         this.topics = topics;
+        this.tokens = tokens;
 
         this.mapper = new ObjectMapper();
     }
@@ -66,6 +68,17 @@ public class RouteHandler implements HttpHandler{
     }
 
     private void handlePublisher(HttpExchange exchange, String topic) throws JacksonException, IOException {
+        Grant grant = tokens.find(bearerToken(exchange));
+        if (grant == null) {
+            exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
+            reject(exchange, topic, 401, "missing or unknown token");
+            return;
+        }
+        if (!grant.allows(topic)) {
+            reject(exchange, topic, 403, grant.publisher() + " may not publish to " + topic);
+            return;
+        }
+
         PublishRequest request;
         try {
             request = mapper.readValue(exchange.getRequestBody().readAllBytes(), PublishRequest.class);
@@ -75,6 +88,10 @@ public class RouteHandler implements HttpHandler{
         }
         if (request.sender() == null || request.sender().isBlank() || request.body() == null) {
             badRequest(exchange, topic, "sender and body are required");
+            return;
+        }
+        if (!request.sender().equals(grant.publisher())) {
+            reject(exchange, topic, 403, "token belongs to " + grant.publisher() + ", not " + request.sender());
             return;
         }
 
@@ -121,12 +138,24 @@ public class RouteHandler implements HttpHandler{
     }
 
     private void badRequest(HttpExchange exchange, String topic, String reason) throws IOException {
-        Log.line(client(exchange), topic, null, "400 " + reason);
+        reject(exchange, topic, 400, reason);
+    }
+
+    // error status + reason as text, logged
+    private void reject(HttpExchange exchange, String topic, int status, String reason) throws IOException {
+        Log.line(client(exchange), topic, null, status + " " + reason);
         byte[] reply = reason.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
-        exchange.sendResponseHeaders(400, reply.length);
+        exchange.sendResponseHeaders(status, reply.length);
         exchange.getResponseBody().write(reply);
         exchange.close();
+    }
+
+    // "Authorization: Bearer abc" → "abc"; anything else → null
+    private static String bearerToken(HttpExchange exchange) {
+        String header = exchange.getRequestHeaders().getFirst("Authorization");
+        if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) return null;
+        return header.substring(7).strip();
     }
 
     static String client(HttpExchange exchange) {

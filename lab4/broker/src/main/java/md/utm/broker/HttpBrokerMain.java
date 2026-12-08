@@ -16,13 +16,14 @@ public class HttpBrokerMain {
         HttpServer server = HttpServer.create(socket, 0);
 
         Set<String> topics = loadTopics(Path.of("topics.txt"));
+        Tokens tokens = Tokens.load(Path.of("tokens.json"));
 
         Storage storage = new Storage(Path.of("data"));
         Broker broker = new Broker(topics, storage);
         
         broker.start();
 
-        server.createContext("/topics", new RouteHandler(broker, topics));
+        server.createContext("/topics", new RouteHandler(broker, topics, tokens));
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.start();
 
