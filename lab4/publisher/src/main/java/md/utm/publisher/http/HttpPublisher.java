@@ -1,4 +1,4 @@
-package md.utm.publisher;
+package md.utm.publisher.http;
 
 import java.io.IOException;
 import java.net.URI;
@@ -7,6 +7,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+
+import md.utm.publisher.Publisher;
 
 public class HttpPublisher extends Publisher{
     private HttpClient client;

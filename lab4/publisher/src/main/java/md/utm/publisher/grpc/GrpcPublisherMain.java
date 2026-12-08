@@ -1,8 +1,9 @@
-package md.utm.publisher;
+package md.utm.publisher.grpc;
 
 import java.io.IOException;
 
 import md.utm.core.PublishRequest;
+import md.utm.publisher.Publisher;
 import tools.jackson.databind.ObjectMapper;
 
 public class GrpcPublisherMain {

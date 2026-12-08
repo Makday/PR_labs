@@ -1,4 +1,4 @@
-package md.utm.publisher;
+package md.utm.publisher.grpc;
 
 import java.io.IOException;
 
@@ -10,7 +10,7 @@ import io.grpc.stub.MetadataUtils;
 import md.utm.core.grpc.BrokerGrpc;
 import md.utm.core.grpc.PublishReply;
 import md.utm.core.grpc.PublishRequest;
-
+import md.utm.publisher.Publisher;
 import io.grpc.Status;
 
 public class GrpcPublisher extends Publisher {
