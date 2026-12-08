@@ -1,4 +1,4 @@
-package md.utm.broker;
+package md.utm.broker.auth;
 
 import java.io.IOException;
 import java.nio.file.Path;

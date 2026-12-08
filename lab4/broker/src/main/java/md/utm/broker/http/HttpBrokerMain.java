@@ -12,7 +12,7 @@ import com.sun.net.httpserver.HttpServer;
 
 import md.utm.broker.Broker;
 import md.utm.broker.Storage;
-import md.utm.broker.Tokens;
+import md.utm.broker.auth.Tokens;
 
 public class HttpBrokerMain {
     public static void main() throws IOException {

@@ -12,9 +12,9 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
 import md.utm.broker.Broker;
-import md.utm.broker.Grant;
 import md.utm.broker.Log;
-import md.utm.broker.Tokens;
+import md.utm.broker.auth.Grant;
+import md.utm.broker.auth.Tokens;
 import md.utm.core.Message;
 import md.utm.core.PublishRequest;
 import tools.jackson.core.JacksonException;

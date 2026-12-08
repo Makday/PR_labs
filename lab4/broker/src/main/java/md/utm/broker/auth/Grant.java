@@ -1,4 +1,4 @@
-package md.utm.broker;
+package md.utm.broker.auth;
 
 import java.util.Set;
 
